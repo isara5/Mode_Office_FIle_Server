@@ -227,14 +227,26 @@ CREATE TABLE IF NOT EXISTS `asset_activities` (
   FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 16. Seed Default Admin (Email: admin@mde.gov.lk | Password: admin@MDE2025)
+-- 16. Asset Division History Table
+CREATE TABLE IF NOT EXISTS `asset_division_history` (
+  `id`                INT AUTO_INCREMENT PRIMARY KEY,
+  `asset_id`          INT NOT NULL,
+  `previous_division` VARCHAR(100) NULL,
+  `new_division`      VARCHAR(100) NULL,
+  `previous_assigned_officer` VARCHAR(255) NULL,
+  `new_assigned_officer` VARCHAR(255) NULL,
+  `changed_at`        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`asset_id`) REFERENCES `assets`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 17. Seed Default Admin (Email: admin@mde.gov.lk | Password: admin@MDE2025)
 INSERT INTO `users` (`username`, `email`, `password_hash`, `role`)
 SELECT 'admin', 'admin@mde.gov.lk', '$2b$10$eSCHtJxh7nnHYwdcXCimnOF2vvQjpV/vKxTdGjRs7iKSINHgICzu.', 'admin'
 WHERE NOT EXISTS (
   SELECT 1 FROM `users` WHERE `role` = 'admin' LIMIT 1
 );
 
--- 17. Seed Test User (Email: testuser@mde.gov.lk | Password: test@MDE2025)
+-- 18. Seed Test User (Email: testuser@mde.gov.lk | Password: test@MDE2025)
 INSERT INTO `users` (`username`, `email`, `password_hash`, `role`)
 SELECT 'testuser', 'testuser@mde.gov.lk', '$2b$10$iQvimCDvnzVn/McgBb3y6OcVDJypbCxpXb2T.r.XX6E4tS.RO5JE6', 'user'
 WHERE NOT EXISTS (

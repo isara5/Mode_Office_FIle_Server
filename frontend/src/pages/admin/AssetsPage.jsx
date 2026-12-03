@@ -16,6 +16,7 @@ import {
   Eye,
   Copy,
   Check,
+  History,
   Cpu,
   HardDrive,
   Layers,
@@ -66,6 +67,22 @@ const CATEGORIES = [
   "Computer",
 ];
 
+const EDITABLE_ASSET_FIELDS = [
+  "asset_id",
+  "equipment_category",
+  "brand",
+  "asset_tag_number",
+  "ram",
+  "storage",
+  "operating_system",
+  "division",
+  "assigned_officer",
+  "designation",
+  "equipment_condition",
+  "operational_status",
+  "remarks",
+];
+
 export function AssetsPage() {
   const [data, setData] = useState({ stats: {}, assets: [], activities: [] });
   const [users, setUsers] = useState([]);
@@ -79,7 +96,9 @@ export function AssetsPage() {
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [selectedAssetForQr, setSelectedAssetForQr] = useState(null);
+  const [selectedAssetForHistory, setSelectedAssetForHistory] = useState(null);
   const [editAsset, setEditAsset] = useState(null);
   const [copiedSerial, setCopiedSerial] = useState(null);
 
@@ -160,7 +179,7 @@ export function AssetsPage() {
       ram: a.ram || "",
       operating_system: a.operating_system || "",
       ip_address: a.ip_address || "",
-      division: a.division || "Accounts",
+      division: a.division || "",
       assigned_officer: a.assigned_officer || "",
       designation: a.designation || "",
       equipment_condition: a.equipment_condition || "Good",
@@ -178,6 +197,11 @@ export function AssetsPage() {
   const openQrModal = (asset) => {
     setSelectedAssetForQr(asset);
     setQrModalOpen(true);
+  };
+
+  const openDivisionHistory = (asset) => {
+    setSelectedAssetForHistory(asset);
+    setHistoryModalOpen(true);
   };
 
   const handleCopySerial = (serial) => {
@@ -211,20 +235,22 @@ export function AssetsPage() {
     setError("");
     try {
       const formData = new FormData();
-      Object.keys(form).forEach((key) => {
+      const fieldsToSave = editAsset ? EDITABLE_ASSET_FIELDS : Object.keys(form);
+      fieldsToSave.forEach((key) => {
         if (form[key] !== null && form[key] !== undefined) {
           formData.append(key, form[key]);
         }
       });
 
-      // Composite asset_name for fallback
-      const compositeName = `${form.brand || ""} ${form.model || ""}`.trim() || form.equipment_name || "Device";
-      formData.set("asset_name", compositeName);
-      formData.set("category", form.equipment_category);
-      formData.set("status", form.operational_status);
+      if (!editAsset) {
+        const compositeName = `${form.brand || ""} ${form.model || ""}`.trim() || form.equipment_name || "Device";
+        formData.set("asset_name", compositeName);
+        formData.set("category", form.equipment_category);
+        formData.set("status", form.operational_status);
 
-      if (imageFile) {
-        formData.append("image", imageFile);
+        if (imageFile) {
+          formData.append("image", imageFile);
+        }
       }
 
       if (editAsset) {
@@ -540,7 +566,7 @@ export function AssetsPage() {
                 ) : (
                   filteredAssets.map((asset) => {
                     const qrUrl = asset.qr_code_path
-                      ? `${BASE_URL}/${asset.qr_code_path.replace(/\\/g, "/")}`
+                      ? `${BASE_URL}/${asset.qr_code_path.replace(/\\/g, "/")}?v=${encodeURIComponent(asset.updated_at || "")}`
                       : null;
 
                     return (
@@ -689,6 +715,13 @@ export function AssetsPage() {
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
+                              onClick={() => openDivisionHistory(asset)}
+                              className="text-[var(--text-soft)] hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+                              title="View Division History"
+                            >
+                              <History className="w-4 h-4" />
+                            </button>
+                            <button
                               onClick={() => openQrModal(asset)}
                               className="text-[var(--text-soft)] hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors"
                               title="Print QR Sticker"
@@ -721,6 +754,64 @@ export function AssetsPage() {
         </div>
       </div>
 
+      <Modal
+        open={historyModalOpen}
+        onClose={() => setHistoryModalOpen(false)}
+        title="Asset Division History"
+      >
+        {selectedAssetForHistory && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50 dark:border-indigo-900 dark:bg-indigo-950/30 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                Current Division
+              </p>
+              <p className="mt-1 text-sm font-bold text-[var(--text-main)]">
+                {selectedAssetForHistory.division || "Unassigned"}
+              </p>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-[var(--border-main)]">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-soft)] text-[var(--text-muted)] uppercase tracking-wider text-[10px]">
+                  <tr>
+                    <th className="px-3 py-2">Previous Division</th>
+                    <th className="px-3 py-2">New Division</th>
+                    <th className="px-3 py-2">Changed At</th>
+                    <th className="px-3 py-2">Changed By</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-main)]">
+                  {(selectedAssetForHistory.division_history || []).length === 0 ? (
+                    <tr>
+                      <td colSpan="4" className="px-3 py-6 text-center text-[var(--text-muted)]">
+                        No division changes have been recorded.
+                      </td>
+                    </tr>
+                  ) : (
+                    selectedAssetForHistory.division_history.map((change) => (
+                      <tr key={change.id}>
+                        <td className="px-3 py-3 text-[var(--text-main)]">
+                          {change.previous_division || "Unassigned"}
+                        </td>
+                        <td className="px-3 py-3 font-semibold text-[var(--text-main)]">
+                          {change.new_division || "Unassigned"}
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap text-[var(--text-muted)]">
+                          {new Date(change.changed_at).toLocaleString()}
+                        </td>
+                        <td className="px-3 py-3 text-[var(--text-muted)]">
+                          {change.changed_by_name || "System"}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {/* QR Code Sticker Modal */}
       <Modal
         open={qrModalOpen}
@@ -752,7 +843,7 @@ export function AssetsPage() {
               <div className="p-2 border border-slate-200 rounded-xl bg-white shadow-xs my-1">
                 {selectedAssetForQr.qr_code_path ? (
                   <img
-                    src={`${BASE_URL}/${selectedAssetForQr.qr_code_path.replace(/\\/g, "/")}`}
+                    src={`${BASE_URL}/${selectedAssetForQr.qr_code_path.replace(/\\/g, "/")}?v=${encodeURIComponent(selectedAssetForQr.updated_at || "")}`}
                     alt="QR Code"
                     className="w-48 h-48 object-contain"
                   />
@@ -795,6 +886,17 @@ export function AssetsPage() {
                   </span>
                 </div>
 
+                {(selectedAssetForQr.division_history || []).length > 0 && (
+                  <div className="text-[10px] text-slate-600">
+                    <span className="font-bold uppercase">Past divisions: </span>
+                    {[...new Set(
+                      selectedAssetForQr.division_history
+                        .map((change) => change.previous_division)
+                        .filter(Boolean)
+                    )].join(" → ")}
+                  </div>
+                )}
+
                 <div className="flex justify-between items-center">
                   <span className="text-[11px] font-bold text-slate-500 uppercase">Assigned To:</span>
                   <span className="text-xs font-medium text-slate-800 truncate max-w-[160px]">
@@ -825,7 +927,7 @@ export function AssetsPage() {
 
               {selectedAssetForQr.qr_code_path && (
                 <a
-                  href={`${BASE_URL}/${selectedAssetForQr.qr_code_path.replace(/\\/g, "/")}`}
+                  href={`${BASE_URL}/${selectedAssetForQr.qr_code_path.replace(/\\/g, "/")}?v=${encodeURIComponent(selectedAssetForQr.updated_at || "")}`}
                   download={`QR_${selectedAssetForQr.asset_id.replace(/[^a-zA-Z0-9_-]/g, "_")}.png`}
                   target="_blank"
                   rel="noreferrer"
@@ -862,7 +964,7 @@ export function AssetsPage() {
               />
             </div>
 
-            <div>
+            <div className={editAsset ? "hidden" : undefined}>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
                 Serial Number *
               </label>
@@ -906,7 +1008,7 @@ export function AssetsPage() {
               </select>
             </div>
 
-            <div>
+            <div className={editAsset ? "hidden" : undefined}>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
                 Equipment Name
               </label>
@@ -932,7 +1034,7 @@ export function AssetsPage() {
               />
             </div>
 
-            <div>
+            <div className={editAsset ? "hidden" : undefined}>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
                 Model
               </label>
@@ -946,7 +1048,7 @@ export function AssetsPage() {
             </div>
 
             {/* Specifications */}
-            <div>
+            <div className={editAsset ? "hidden" : undefined}>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
                 Processor
               </label>
@@ -994,7 +1096,7 @@ export function AssetsPage() {
               />
             </div>
 
-            <div>
+            <div className={editAsset ? "hidden" : undefined}>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
                 IP Address (if applicable)
               </label>
@@ -1017,6 +1119,7 @@ export function AssetsPage() {
                 onChange={(e) => setForm({ ...form, division: e.target.value })}
                 className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
               >
+                <option value="">Unassigned</option>
                 {DIVISIONS.filter((d) => d !== "All").map((d) => (
                   <option key={d} value={d}>
                     {d}

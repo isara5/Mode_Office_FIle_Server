@@ -14,6 +14,7 @@ import { UsersPage } from "./pages/admin/UsersPage";
 import { DepartmentsPage } from "./pages/admin/DepartmentsPage";
 import { PersonsPage } from "./pages/admin/PersonsPage";
 import { AssetsPage } from "./pages/admin/AssetsPage";
+import { AssetDivisionHistoryPage } from "./pages/admin/AssetDivisionHistoryPage";
 import { GovScribePage } from "./pages/GovScribePage";
 
 function AppRouter() {
@@ -40,6 +41,7 @@ function AppRouter() {
     departments:          DepartmentsPage,
     persons:              PersonsPage,
     assets:               AssetsPage,
+    assetDivisionHistory: AssetDivisionHistoryPage,
   }[page] || DashboardPage;
 
   return (

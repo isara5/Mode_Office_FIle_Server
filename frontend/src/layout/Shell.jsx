@@ -24,6 +24,7 @@ export function Shell({ children }) {
     logs:               "Audit Logs",
     users:              "User Management",
     departments:        "Departments",
+    assetDivisionHistory: "Asset Division History",
   };
 
   useEffect(() => {

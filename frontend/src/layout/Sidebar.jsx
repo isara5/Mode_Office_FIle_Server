@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   Database,
+  History,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { Modal } from "../components/Modal";
@@ -30,6 +31,7 @@ export const ADMIN_NAV = [
   { id: "departments", label: "Departments", icon: Building2 },
   { id: "persons", label: "Responsible Persons", icon: ShieldCheck },
   { id: "assets", label: "Assets", icon: Database },
+  { id: "assetDivisionHistory", label: "Asset Division History", icon: History },
   { id: "logs", label: "Audit Logs", icon: ScrollText },
 ];
 

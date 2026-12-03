@@ -17,7 +17,7 @@ router.use(authenticate, adminOnly);
 
 router.get("/", getDashboardData);
 router.post("/", upload.single("image"), createAsset);
-router.put("/:id", upload.single("image"), updateAsset);
+router.put("/:id", upload.none(), updateAsset);
 router.delete("/:id", deleteAsset);
 
 module.exports = router;
