@@ -23,7 +23,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#eaedf6] flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-screen bg-white flex items-center justify-center p-4 relative overflow-hidden">
       {/* Background glowing blobs matching the dashboard design */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
         <div className="orb-blob w-[400px] h-[400px] -left-20 top-[10%] bg-gradient-to-br from-pink-500 via-purple-500 to-indigo-600 animate-float opacity-45" />
@@ -33,44 +33,44 @@ export function LoginPage() {
 
       <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-24 h-24 mb-4 bg-white/60 backdrop-blur-md rounded-3xl p-3.5 shadow-md border border-white/50">
+          <div className="inline-flex items-center justify-center w-24 h-24 mb-4 bg-white rounded-3xl p-3.5 shadow-md border border-slate-200">
             <img src="/emblem.svg" alt="Sri Lanka National Emblem" className="w-full h-full object-contain" />
           </div>
-          <h1 className="text-2xl font-extrabold text-[#2b254a] tracking-tight">
+          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             Ministry of Digital Economy
           </h1>
-          <p className="text-[#59537a] font-bold text-xs mt-1.5 uppercase tracking-wider">
+          <p className="text-slate-600 font-bold text-xs mt-1.5 uppercase tracking-wider">
             Digital Workspace- Sri Lanka
           </p>
         </div>
 
-        <div className="bg-white/45 backdrop-blur-md border border-white/50 rounded-[2rem] p-8 shadow-xl">
-          <h2 className="text-md font-extrabold text-[#2b254a] mb-6 uppercase tracking-wider">
+        <div className="bg-white border border-slate-200 rounded-[2rem] p-8 shadow-lg shadow-slate-200/50">
+          <h2 className="text-md font-extrabold text-slate-900 mb-6 uppercase tracking-wider">
             Sign in to your account
           </h2>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-xs font-bold text-[#59537a] mb-2 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-slate-600 mb-2 uppercase tracking-wider">
                 Username or Email
               </label>
               <input
                 type="text"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                className="w-full bg-white/60 border border-[#cbd5e1] rounded-xl px-4 py-3 text-[#2b254a] placeholder-[#8b85ad] focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all text-sm shadow-inner"
+                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all text-sm"
                 placeholder="username or you@mde.gov.lk"
                 required
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#59537a] mb-2 uppercase tracking-wider">
+              <label className="block text-xs font-bold text-slate-600 mb-2 uppercase tracking-wider">
                 Password
               </label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-white/60 border border-[#cbd5e1] rounded-xl px-4 py-3 text-[#2b254a] placeholder-[#8b85ad] focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all text-sm shadow-inner"
+                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all text-sm"
                 placeholder="••••••••"
                 required
               />
@@ -98,7 +98,7 @@ export function LoginPage() {
             </button>
           </form>
         </div>
-        <p className="text-center text-[#8b85ad] text-xs mt-6 font-medium">
+        <p className="text-center text-slate-500 text-xs mt-6 font-medium">
           © 2025 Ministry of Digital Economy, Sri Lanka. All rights reserved.
         </p>
       </div>

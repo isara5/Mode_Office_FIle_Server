@@ -141,6 +141,10 @@ export const AssetsAPI = {
     headers: { "Content-Type": "multipart/form-data" },
   }),
   delete: (id) => api.delete(`/api/assets/${id}`),
+  listSurveys: () => api.get("/api/assets/surveys"),
+  createSurvey: (data) => api.post("/api/assets/surveys", data),
+  getSurvey: (id) => api.get(`/api/assets/surveys/${id}`),
+  submitSurvey: (id, data) => api.post(`/api/assets/surveys/${id}/submit`, data),
 };
 
 export default api;

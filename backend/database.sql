@@ -196,6 +196,38 @@ CREATE TABLE IF NOT EXISTS `assets` (
   `status`           VARCHAR(50) DEFAULT 'Available',
   `assigned_user_id` INT,
   `image_path`       VARCHAR(255),
+  `asset_class`      VARCHAR(100),
+  `equipment_category` VARCHAR(100),
+  `equipment_name`   VARCHAR(255),
+  `brand`             VARCHAR(255),
+  `model`             VARCHAR(255),
+  `asset_tag_number`  VARCHAR(100),
+  `processor`         VARCHAR(255),
+  `storage`           VARCHAR(100),
+  `ram`               VARCHAR(100),
+  `operating_system`  VARCHAR(100),
+  `ip_address`        VARCHAR(100),
+  `division`          VARCHAR(100),
+  `assigned_officer`  VARCHAR(255),
+  `designation`       VARCHAR(100),
+  `equipment_condition` VARCHAR(100),
+  `operational_status` VARCHAR(100),
+  `remarks`            TEXT,
+  `purchase_date`      DATE,
+  `purchased_from`     VARCHAR(255),
+  `premises`           VARCHAR(255),
+  `maintained_by`      VARCHAR(255),
+  `manufacturer`       VARCHAR(255),
+  `material`           VARCHAR(100),
+  `asset_size`         VARCHAR(100),
+  `color`              VARCHAR(100),
+  `shape`              VARCHAR(100),
+  `total_cost`         DECIMAL(12,2),
+  `warranty`           VARCHAR(255),
+  `other_info`         TEXT,
+  `inventory_details`  JSON,
+  `qr_code_data`       TEXT,
+  `qr_code_path`       VARCHAR(255),
   `created_at`       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at`       TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (`assigned_user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL
@@ -236,6 +268,43 @@ CREATE TABLE IF NOT EXISTS `asset_division_history` (
   `previous_assigned_officer` VARCHAR(255) NULL,
   `new_assigned_officer` VARCHAR(255) NULL,
   `changed_at`        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`asset_id`) REFERENCES `assets`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `asset_change_history` (
+  `id`              INT AUTO_INCREMENT PRIMARY KEY,
+  `asset_id`        INT NOT NULL,
+  `changed_by`      INT NULL,
+  `survey_id`       INT NULL,
+  `previous_values` JSON NOT NULL,
+  `new_values`      JSON NOT NULL,
+  `changed_at`      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`asset_id`) REFERENCES `assets`(`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`changed_by`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `asset_surveys` (
+  `id`           INT AUTO_INCREMENT PRIMARY KEY,
+  `year`         SMALLINT NOT NULL,
+  `description`  VARCHAR(255) NOT NULL,
+  `division`     VARCHAR(100) NOT NULL,
+  `status`       VARCHAR(20) NOT NULL DEFAULT 'Open',
+  `created_by`   INT NULL,
+  `completed_at` TIMESTAMP NULL DEFAULT NULL,
+  `created_at`   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `asset_survey_items` (
+  `id`               INT AUTO_INCREMENT PRIMARY KEY,
+  `survey_id`        INT NOT NULL,
+  `asset_id`         INT NOT NULL,
+  `baseline_values`  JSON NOT NULL,
+  `proposed_values`  JSON NULL,
+  `status`           VARCHAR(20) NOT NULL DEFAULT 'Pending',
+  `surveyed_at`      TIMESTAMP NULL DEFAULT NULL,
+  UNIQUE KEY `uniq_survey_asset` (`survey_id`, `asset_id`),
+  FOREIGN KEY (`survey_id`) REFERENCES `asset_surveys`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`asset_id`) REFERENCES `assets`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -88,7 +88,7 @@ export function Shell({ children }) {
         />
       )}
       <div className="flex flex-col min-h-screen relative z-10">
-        <header className="print:hidden sticky top-0 z-20 bg-white/10 dark:bg-black/10 border-b border-white/20 px-6 py-4 flex items-center gap-6 transition-colors duration-300 backdrop-blur-md">
+        <header className="print:hidden sticky top-0 z-20 bg-white dark:bg-black/10 border-b border-slate-200 dark:border-white/10 px-6 py-4 flex items-center gap-6 transition-colors duration-300">
           <button
             onClick={() => setSidebarOpen(true)}
             className="lg:hidden text-[var(--text-muted)] hover:text-[var(--text-main)]"
@@ -98,7 +98,7 @@ export function Shell({ children }) {
           
           <h1 className="text-[var(--text-main)] font-extrabold text-lg tracking-tight">{labels[page] || page}</h1>
 
-          <div className="hidden md:flex items-center gap-2 bg-white/35 dark:bg-white/5 border border-white/40 rounded-full pl-4 pr-2 py-1 w-64 lg:w-80 shadow-sm transition-all focus-within:border-indigo-500/50 backdrop-blur-sm">
+          <div className="hidden md:flex items-center gap-2 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-full pl-4 pr-2 py-1 w-64 lg:w-80 shadow-sm transition-all focus-within:border-indigo-500/50">
             <Search className="w-3.5 h-3.5 text-[var(--text-soft)]" />
             <input
               type="text"
@@ -114,7 +114,7 @@ export function Shell({ children }) {
           <div className="relative ml-auto flex items-center gap-3">
             <button
               onClick={() => setNotificationsOpen((v) => !v)}
-              className="relative p-2.5 rounded-full border border-white/30 bg-white/20 dark:bg-white/5 text-[var(--text-muted)] hover:text-indigo-600 transition-colors shadow-sm backdrop-blur-sm"
+              className="relative p-2.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-[var(--text-muted)] hover:text-indigo-600 transition-colors shadow-sm"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
@@ -126,7 +126,7 @@ export function Shell({ children }) {
             </button>
 
             <button
-              className="p-2.5 rounded-full border border-white/30 bg-white/20 dark:bg-white/5 text-[var(--text-muted)] hover:text-indigo-600 transition-colors shadow-sm backdrop-blur-sm"
+              className="p-2.5 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-[var(--text-muted)] hover:text-indigo-600 transition-colors shadow-sm"
               title="Messages"
             >
               <Mail className="w-4 h-4" />
@@ -134,7 +134,7 @@ export function Shell({ children }) {
 
             <button
               onClick={toggleTheme}
-              className="flex items-center gap-1.5 text-xs px-3.5 py-2 rounded-full border border-white/30 bg-white/20 dark:bg-white/5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors shadow-sm backdrop-blur-sm"
+              className="flex items-center gap-1.5 text-xs px-3.5 py-2 rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors shadow-sm"
               title="Switch theme"
             >
               {theme === "dark" ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}

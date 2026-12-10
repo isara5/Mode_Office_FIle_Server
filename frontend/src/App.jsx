@@ -19,7 +19,9 @@ import { GovScribePage } from "./pages/GovScribePage";
 
 function AppRouter() {
   const { user } = useAuth();
-  const [page, setPage] = useState("dashboard");
+  const [page, setPage] = useState(() =>
+    new URLSearchParams(window.location.search).has("asset") ? "assets" : "dashboard"
+  );
 
   useEffect(() => {
     if (user?.role !== "admin" && page === "logs") {

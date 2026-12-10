@@ -12,7 +12,6 @@ import {
   Printer,
   Download,
   Search,
-  Filter,
   Eye,
   Copy,
   Check,
@@ -20,10 +19,32 @@ import {
   Cpu,
   HardDrive,
   Layers,
-  X
+  X,
+  ClipboardCheck,
+  Monitor,
+  Laptop,
+  ScanLine,
+  Network,
+  BatteryCharging,
+  Keyboard,
+  Mouse,
+  Phone,
+  Tv,
+  Server,
+  Armchair,
+  Camera,
+  Projector as ProjectorIcon,
+  CarFront,
+  ForkKnife,
+  PlugZap,
+  NotebookPen,
+  Boxes,
 } from "lucide-react";
 import { AssetsAPI, UsersAPI, BASE_URL } from "../../api";
 import { Modal } from "../../components/Modal";
+import { AssetSurveyPage } from "./AssetSurveyPage";
+import { AssetDetailsPage } from "./AssetDetailsPage";
+import { ALL_ASSET_TYPES, ASSET_CLASSES, ASSET_CLASS_TYPES } from "../../utils/asset-categories";
 
 // Quick timeAgo helper
 const timeAgo = (dateInput) => {
@@ -40,47 +61,439 @@ const timeAgo = (dateInput) => {
   return `${diffDays}d ago`;
 };
 
-const DIVISIONS = [
-  "All",
-  "Accounts",
-  "Administration",
-  "Commercialization",
-  "Development",
-  "General",
-  "Ict",
-  "Internal audit",
-  "Planning",
-  "Procurement",
-  "Secretary Office",
-];
+const ASSET_PAGE_SIZE = 10;
 
-const CATEGORIES = [
-  "All",
-  "Laptop",
-  "Desktop",
-  "Printer",
-  "Landphone",
-  "Smart board",
-  "Tv",
-  "Shredder machine",
-  "Monitor",
-  "Computer",
-];
+function resolveAssetClass(asset) {
+  if (asset.asset_class) return asset.asset_class;
+  const type = asset.equipment_category || asset.category;
+  return ASSET_CLASSES.find((assetClass) => ASSET_CLASS_TYPES[assetClass].includes(type)) || "Other";
+}
+
+function resolveAssetType(asset) {
+  const type = asset.equipment_category || asset.category;
+  return type || "";
+}
+
+// Type-specific fields are stored in inventory_details; common asset fields have dedicated columns.
+const CATEGORY_FORM_FIELDS = {
+  Laptop: [
+    { name: "screen_size", label: "Screen size" },
+    { name: "battery_condition", label: "Battery condition", options: ["Good", "Fair", "Replace"] },
+    { name: "charger_included", label: "Charger included", options: ["Yes", "No"] },
+    { name: "docking_station", label: "Docking station", options: ["Yes", "No"] },
+  ],
+  Desktop: [
+    { name: "form_factor", label: "Form factor", options: ["Tower", "Small form factor", "All-in-one"] },
+    { name: "monitor_included", label: "Monitor included", options: ["Yes", "No"] },
+    { name: "power_supply", label: "Power supply" },
+  ],
+  Computer: [
+    { name: "computer_type", label: "Computer type", options: ["Workstation", "All-in-one", "Other"] },
+    { name: "form_factor", label: "Form factor" },
+  ],
+  Printer: [
+    { name: "printer_type", label: "Printer type", options: ["Laser", "Inkjet", "Dot matrix", "Thermal", "Other"] },
+    { name: "print_color", label: "Color printing", options: ["Color", "Monochrome"] },
+    { name: "duplex_printing", label: "Duplex printing", options: ["Yes", "No"] },
+    { name: "paper_size", label: "Supported paper size" },
+    { name: "print_speed_ppm", label: "Print speed (pages/min)", type: "number" },
+    { name: "page_counter", label: "Page counter", type: "number" },
+    { name: "connection_type", label: "Connection", options: ["USB", "Network", "USB and network", "Other"] },
+  ],
+  Photocopier: [
+    { name: "copy_speed_ppm", label: "Copy speed (pages/min)", type: "number" },
+    { name: "paper_size", label: "Supported paper size" },
+    { name: "duplex_copying", label: "Duplex copying", options: ["Yes", "No"] },
+    { name: "document_feeder", label: "Document feeder", options: ["Yes", "No"] },
+    { name: "page_counter", label: "Page counter", type: "number" },
+    { name: "print_color", label: "Color copying", options: ["Color", "Monochrome"] },
+  ],
+  Scanner: [
+    { name: "scanner_type", label: "Scanner type", options: ["Flatbed", "Sheet-fed", "Handheld", "Other"] },
+    { name: "optical_resolution", label: "Optical resolution (DPI)", type: "number" },
+    { name: "scan_size", label: "Maximum scan size" },
+    { name: "duplex_scanning", label: "Duplex scanning", options: ["Yes", "No"] },
+    { name: "document_feeder", label: "Document feeder", options: ["Yes", "No"] },
+  ],
+  Monitor: [
+    { name: "screen_size", label: "Screen size" },
+    { name: "display_resolution", label: "Resolution" },
+    { name: "panel_type", label: "Panel type", options: ["LCD", "LED", "OLED", "Other"] },
+    { name: "refresh_rate", label: "Refresh rate (Hz)", type: "number" },
+    { name: "video_inputs", label: "Video inputs" },
+  ],
+  Landphone: [
+    { name: "phone_type", label: "Phone type", options: ["Desk phone", "Cordless", "Conference phone", "Other"] },
+    { name: "extension_number", label: "Extension number" },
+    { name: "line_type", label: "Line type", options: ["Analogue", "VoIP", "Other"] },
+    { name: "handset_condition", label: "Handset condition", options: ["Good", "Fair", "Faulty"] },
+  ],
+  "Smart board": [
+    { name: "screen_size", label: "Screen size" },
+    { name: "display_resolution", label: "Resolution" },
+    { name: "touch_technology", label: "Touch technology" },
+    { name: "connectivity", label: "Connectivity" },
+    { name: "accessories", label: "Included accessories" },
+  ],
+  Tv: [
+    { name: "screen_size", label: "Screen size" },
+    { name: "display_resolution", label: "Resolution" },
+    { name: "smart_features", label: "Smart TV features", options: ["Yes", "No"] },
+    { name: "video_inputs", label: "Video inputs" },
+  ],
+  "Shredder machine": [
+    { name: "cut_type", label: "Cut type", options: ["Strip", "Cross-cut", "Micro-cut"] },
+    { name: "security_level", label: "Security level" },
+    { name: "sheet_capacity", label: "Sheet capacity", type: "number" },
+    { name: "bin_capacity", label: "Bin capacity (litres)", type: "number" },
+  ],
+  Projector: [
+    { name: "projection_technology", label: "Projection technology", options: ["LCD", "DLP", "LED", "Other"] },
+    { name: "brightness_lumens", label: "Brightness (lumens)", type: "number" },
+    { name: "display_resolution", label: "Resolution" },
+    { name: "lamp_hours", label: "Lamp hours", type: "number" },
+    { name: "projection_inputs", label: "Inputs" },
+  ],
+  UPS: [
+    { name: "capacity_va", label: "Capacity (VA)", type: "number" },
+    { name: "battery_type", label: "Battery type" },
+    { name: "backup_minutes", label: "Backup time (minutes)", type: "number" },
+    { name: "outlet_count", label: "Outlet count", type: "number" },
+    { name: "battery_replacement_date", label: "Battery replacement date", type: "date" },
+  ],
+  Networking: [
+    { name: "network_device_type", label: "Device type", options: ["Router", "Switch", "Access point", "Firewall", "Other"] },
+    { name: "port_count", label: "Port count", type: "number" },
+    { name: "network_speed", label: "Network speed" },
+    { name: "firmware_version", label: "Firmware version" },
+    { name: "rack_location", label: "Rack / location" },
+  ],
+  Furniture: [
+    { name: "furniture_type", label: "Furniture type", options: ["Desk", "Chair", "Cabinet", "Table", "Shelf", "Other"] },
+    { name: "dimensions", label: "Dimensions" },
+    { name: "seating_capacity", label: "Seating capacity", type: "number" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Keyboard: [
+    { name: "keyboard_type", label: "Keyboard type", options: ["Standard", "Ergonomic", "Other"] },
+    { name: "keyboard_layout", label: "Layout" },
+    { name: "connection_type", label: "Connection", options: ["USB", "Wireless", "Other"] },
+  ],
+  Mouse: [
+    { name: "mouse_type", label: "Mouse type", options: ["Optical", "Laser", "Trackball", "Other"] },
+    { name: "connection_type", label: "Connection", options: ["USB", "Wireless", "Other"] },
+    { name: "dpi", label: "DPI", type: "number" },
+  ],
+  Server: [
+    { name: "server_form_factor", label: "Form factor", options: ["Rack", "Tower", "Blade", "Other"] },
+    { name: "rack_location", label: "Rack / location" },
+    { name: "power_supply_count", label: "Power supply count", type: "number" },
+    { name: "warranty_expiry", label: "Warranty expiry", type: "date" },
+  ],
+  "Storage Device": [
+    { name: "storage_device_type", label: "Storage type", options: ["External HDD", "External SSD", "NAS", "Other"] },
+    { name: "capacity", label: "Capacity" },
+    { name: "interface", label: "Interface" },
+    { name: "encrypted", label: "Encrypted", options: ["Yes", "No"] },
+  ],
+  Camera: [
+    { name: "camera_type", label: "Camera type", options: ["Digital camera", "Webcam", "CCTV", "Other"] },
+    { name: "camera_resolution", label: "Resolution" },
+    { name: "lens_details", label: "Lens details" },
+    { name: "accessories", label: "Included accessories" },
+  ],
+  Speaker: [
+    { name: "speaker_type", label: "Speaker type", options: ["Internal", "External", "Conference", "Other"] },
+    { name: "output_power", label: "Output power (W)", type: "number" },
+    { name: "connection_type", label: "Connection" },
+  ],
+  Microphone: [
+    { name: "microphone_type", label: "Microphone type", options: ["Built-in", "Desktop", "Conference", "Other"] },
+    { name: "connection_type", label: "Connection" },
+    { name: "microphone_condition", label: "Condition", options: ["Good", "Fair", "Faulty"] },
+  ],
+  Modem: [
+    { name: "modem_type", label: "Modem type", options: ["Internal", "External", "Broadband", "Other"] },
+    { name: "interface", label: "Interface" },
+    { name: "network_speed", label: "Maximum speed" },
+  ],
+  "Floppy Disk": [
+    { name: "drive_type", label: "Drive type", options: ["Internal", "External"] },
+    { name: "interface", label: "Interface" },
+    { name: "capacity", label: "Capacity" },
+  ],
+  "CD/DVD Drive": [
+    { name: "drive_type", label: "Drive type", options: ["CD-ROM", "DVD-ROM", "DVD writer", "External"] },
+    { name: "interface", label: "Interface" },
+  ],
+  Chair: [
+    { name: "chair_type", label: "Chair type", options: ["Office", "Visitor", "Conference", "Other"] },
+    { name: "adjustable", label: "Height adjustable", options: ["Yes", "No"] },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Desk: [
+    { name: "desk_type", label: "Desk type", options: ["Workstation", "Executive", "Reception", "Other"] },
+    { name: "drawers", label: "Drawer count", type: "number" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Table: [
+    { name: "table_type", label: "Table type", options: ["Meeting", "Work", "Dining", "Other"] },
+    { name: "seating_capacity", label: "Seating capacity", type: "number" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Cabinet: [
+    { name: "cabinet_type", label: "Cabinet type", options: ["Storage", "Filing", "Display", "Other"] },
+    { name: "shelf_count", label: "Shelf count", type: "number" },
+    { name: "lockable", label: "Lockable", options: ["Yes", "No"] },
+    { name: "room_location", label: "Room / location" },
+  ],
+  "Filing Cabinet": [
+    { name: "drawer_count", label: "Drawer count", type: "number" },
+    { name: "lockable", label: "Lockable", options: ["Yes", "No"] },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Shelf: [
+    { name: "shelf_count", label: "Shelf count", type: "number" },
+    { name: "load_capacity", label: "Load capacity" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Sofa: [
+    { name: "seating_capacity", label: "Seating capacity", type: "number" },
+    { name: "upholstery", label: "Upholstery" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  "Other Furniture": [
+    { name: "dimensions", label: "Dimensions" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Spoon: [
+    { name: "material", label: "Material", options: ["Stainless steel", "Plastic", "Silver", "Other"] },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  Fork: [
+    { name: "material", label: "Material", options: ["Stainless steel", "Plastic", "Silver", "Other"] },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  Knife: [
+    { name: "material", label: "Material", options: ["Stainless steel", "Plastic", "Other"] },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  Plate: [
+    { name: "material", label: "Material", options: ["Ceramic", "Glass", "Plastic", "Other"] },
+    { name: "plate_size", label: "Size" },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  Bowl: [
+    { name: "material", label: "Material", options: ["Ceramic", "Glass", "Plastic", "Other"] },
+    { name: "capacity", label: "Capacity" },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  Cup: [
+    { name: "material", label: "Material", options: ["Ceramic", "Glass", "Plastic", "Other"] },
+    { name: "capacity", label: "Capacity" },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  Glass: [
+    { name: "capacity", label: "Capacity" },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  "Serving Tray": [
+    { name: "material", label: "Material" },
+    { name: "tray_size", label: "Size" },
+    { name: "quantity", label: "Quantity", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  "Cutlery Set": [
+    { name: "set_contents", label: "Set contents" },
+    { name: "set_size", label: "Pieces per set", type: "number" },
+    { name: "material", label: "Material" },
+    { name: "quantity", label: "Number of sets", type: "number" },
+    { name: "storage_location", label: "Storage location" },
+  ],
+  "Other Cutlery": [
+    { name: "item_description", label: "Item description" },
+    { name: "material", label: "Material" },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  Pen: [
+    { name: "pen_type", label: "Pen type", options: ["Ballpoint", "Fountain", "Marker", "Other"] },
+    { name: "color", label: "Ink colour" },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  Pencil: [
+    { name: "pencil_type", label: "Pencil type", options: ["Graphite", "Coloured", "Mechanical", "Other"] },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  Paper: [
+    { name: "paper_size", label: "Paper size" },
+    { name: "paper_weight", label: "Weight (GSM)", type: "number" },
+    { name: "quantity", label: "Sheets / reams", type: "number" },
+  ],
+  Stapler: [
+    { name: "stapler_type", label: "Stapler type", options: ["Desktop", "Heavy duty", "Electric", "Other"] },
+    { name: "staple_size", label: "Staple size" },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  Puncher: [
+    { name: "hole_count", label: "Hole count", type: "number" },
+    { name: "sheet_capacity", label: "Sheet capacity", type: "number" },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  Folder: [
+    { name: "folder_type", label: "Folder type", options: ["File folder", "Ring binder", "Document wallet", "Other"] },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  Calculator: [
+    { name: "calculator_type", label: "Calculator type", options: ["Basic", "Scientific", "Printing", "Other"] },
+    { name: "power_source", label: "Power source" },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  Fan: [
+    { name: "fan_type", label: "Fan type", options: ["Ceiling", "Pedestal", "Wall", "Table", "Other"] },
+    { name: "power_rating_w", label: "Power rating (W)", type: "number" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  "Air Conditioner": [
+    { name: "capacity_btu", label: "Capacity (BTU)", type: "number" },
+    { name: "power_rating_w", label: "Power rating (W)", type: "number" },
+    { name: "room_location", label: "Room / location" },
+    { name: "last_service_date", label: "Last service date", type: "date" },
+  ],
+  Refrigerator: [
+    { name: "capacity_litres", label: "Capacity (litres)", type: "number" },
+    { name: "door_count", label: "Door count", type: "number" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  "Electric Kettle": [
+    { name: "capacity_litres", label: "Capacity (litres)", type: "number" },
+    { name: "power_rating_w", label: "Power rating (W)", type: "number" },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  "Water Dispenser": [
+    { name: "dispenser_type", label: "Dispenser type", options: ["Hot and cold", "Cold only", "Other"] },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Car: [
+    { name: "registration_number", label: "Registration number" },
+    { name: "engine_number", label: "Engine number" },
+    { name: "fuel_type", label: "Fuel type" },
+    { name: "odometer_km", label: "Odometer (km)", type: "number" },
+  ],
+  Van: [
+    { name: "registration_number", label: "Registration number" },
+    { name: "engine_number", label: "Engine number" },
+    { name: "fuel_type", label: "Fuel type" },
+    { name: "seating_capacity", label: "Seating capacity", type: "number" },
+    { name: "odometer_km", label: "Odometer (km)", type: "number" },
+  ],
+  Motorcycle: [
+    { name: "registration_number", label: "Registration number" },
+    { name: "engine_number", label: "Engine number" },
+    { name: "fuel_type", label: "Fuel type" },
+    { name: "odometer_km", label: "Odometer (km)", type: "number" },
+  ],
+  "Other Vehicle": [
+    { name: "registration_number", label: "Registration number" },
+    { name: "vehicle_details", label: "Vehicle details" },
+  ],
+  "Other Asset": [
+    { name: "asset_type_details", label: "Asset type / specifications" },
+    { name: "accessories", label: "Included accessories" },
+  ],
+  "Other Equipment": [
+    { name: "asset_type_details", label: "Equipment type / specifications" },
+    { name: "accessories", label: "Included accessories" },
+  ],
+  "Other Stationery": [
+    { name: "item_description", label: "Item description" },
+    { name: "quantity", label: "Quantity", type: "number" },
+  ],
+  "Other Appliance": [
+    { name: "appliance_details", label: "Appliance details" },
+    { name: "power_rating_w", label: "Power rating (W)", type: "number" },
+    { name: "room_location", label: "Room / location" },
+  ],
+  Other: [
+    { name: "asset_type_details", label: "Asset type / specifications" },
+    { name: "accessories", label: "Included accessories" },
+  ],
+};
+
+const CATEGORY_ICONS = {
+  Equipment: Laptop,
+  Furniture: Armchair,
+  Cutlery: ForkKnife,
+  Stationery: NotebookPen,
+  Appliances: PlugZap,
+  Vehicles: CarFront,
+  Other: Boxes,
+  Laptop,
+  Desktop: Cpu,
+  Computer: Cpu,
+  Printer,
+  Photocopier: Printer,
+  Scanner: ScanLine,
+  Monitor,
+  Landphone: Phone,
+  "Smart board": Monitor,
+  Tv,
+  "Shredder machine": Layers,
+  Projector: ProjectorIcon,
+  UPS: BatteryCharging,
+  Networking: Network,
+  Keyboard,
+  Mouse,
+  Server,
+  "Storage Device": HardDrive,
+  Camera,
+  Speaker: Monitor,
+  Microphone: Phone,
+  Modem: Network,
+  "Floppy Disk": HardDrive,
+  "CD/DVD Drive": HardDrive,
+};
 
 const EDITABLE_ASSET_FIELDS = [
   "asset_id",
+  "asset_class",
   "equipment_category",
+  "equipment_name",
   "brand",
+  "model",
+  "serial_id",
   "asset_tag_number",
+  "processor",
   "ram",
   "storage",
   "operating_system",
+  "ip_address",
   "division",
   "assigned_officer",
   "designation",
   "equipment_condition",
   "operational_status",
   "remarks",
+  "description",
+  "purchase_date",
+  "purchased_from",
+  "premises",
+  "maintained_by",
+  "manufacturer",
+  "material",
+  "asset_size",
+  "color",
+  "shape",
+  "total_cost",
+  "warranty",
+  "other_info",
+  "inventory_details",
 ];
 
 export function AssetsPage() {
@@ -92,6 +505,13 @@ export function AssetsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDivision, setSelectedDivision] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedType, setSelectedType] = useState("All");
+  const [assetListSearch, setAssetListSearch] = useState("");
+  const [assetListClass, setAssetListClass] = useState("All");
+  const [assetListType, setAssetListType] = useState("All");
+  const [assetListDivision, setAssetListDivision] = useState("All");
+  const [visibleAssetCount, setVisibleAssetCount] = useState(ASSET_PAGE_SIZE);
+  const [selectedRegisterAssetId, setSelectedRegisterAssetId] = useState(null);
 
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
@@ -99,12 +519,17 @@ export function AssetsPage() {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [selectedAssetForQr, setSelectedAssetForQr] = useState(null);
   const [selectedAssetForHistory, setSelectedAssetForHistory] = useState(null);
+  const [selectedAsset, setSelectedAsset] = useState(null);
+  const [selectedAssetIds, setSelectedAssetIds] = useState([]);
+  const [batchQrModalOpen, setBatchQrModalOpen] = useState(false);
+  const [surveyOpen, setSurveyOpen] = useState(false);
   const [editAsset, setEditAsset] = useState(null);
   const [copiedSerial, setCopiedSerial] = useState(null);
 
   // Form State
   const initialForm = {
     asset_id: "",
+    asset_class: "Equipment",
     equipment_category: "Laptop",
     equipment_name: "Laptop computer",
     brand: "",
@@ -124,6 +549,19 @@ export function AssetsPage() {
     remarks: "",
     assigned_user_id: "",
     description: "",
+    purchase_date: "",
+    purchased_from: "",
+    premises: "",
+    maintained_by: "",
+    manufacturer: "",
+    material: "",
+    asset_size: "",
+    color: "",
+    shape: "",
+    total_cost: "",
+    warranty: "",
+    other_info: "",
+    inventory_details: {},
   };
 
   const [form, setForm] = useState(initialForm);
@@ -155,6 +593,26 @@ export function AssetsPage() {
     fetchAll();
   }, []);
 
+  const openAssetDetails = (asset) => {
+    setSelectedAsset(asset);
+    const params = new URLSearchParams(window.location.search);
+    params.set("asset", asset.asset_id);
+    window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
+  };
+
+  const closeAssetDetails = () => {
+    setSelectedAsset(null);
+    const params = new URLSearchParams(window.location.search);
+    params.delete("asset");
+    const query = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  };
+
+  const openSurvey = () => {
+    setSelectedAsset(null);
+    setSurveyOpen(true);
+  };
+
   const openCreate = () => {
     setEditAsset(null);
     setForm(initialForm);
@@ -168,7 +626,8 @@ export function AssetsPage() {
     setEditAsset(a);
     setForm({
       asset_id: a.asset_id || "",
-      equipment_category: a.equipment_category || a.category || "Laptop",
+      asset_class: resolveAssetClass(a),
+      equipment_category: resolveAssetType(a),
       equipment_name: a.equipment_name || a.asset_name || "",
       brand: a.brand || "",
       model: a.model || "",
@@ -187,6 +646,21 @@ export function AssetsPage() {
       remarks: a.remarks || "",
       assigned_user_id: a.assigned_user_id || "",
       description: a.description || "",
+      purchase_date: a.purchase_date ? String(a.purchase_date).slice(0, 10) : "",
+      purchased_from: a.purchased_from || "",
+      premises: a.premises || "",
+      maintained_by: a.maintained_by || "",
+      manufacturer: a.manufacturer || "",
+      material: a.material || "",
+      asset_size: a.asset_size || "",
+      color: a.color || "",
+      shape: a.shape || "",
+      total_cost: a.total_cost || "",
+      warranty: a.warranty || "",
+      other_info: a.other_info || "",
+      inventory_details: typeof a.inventory_details === "string"
+        ? (() => { try { return JSON.parse(a.inventory_details); } catch { return {}; } })()
+        : a.inventory_details || {},
     });
     setImageFile(null);
     setImagePreview(a.image_path ? `${BASE_URL}/${a.image_path.replace(/\\/g, "/")}` : null);
@@ -212,6 +686,8 @@ export function AssetsPage() {
   };
 
   const handlePrintSticker = () => {
+    document.body.classList.add("asset-qr-printing");
+    window.addEventListener("afterprint", () => document.body.classList.remove("asset-qr-printing"), { once: true });
     window.print();
   };
 
@@ -225,8 +701,19 @@ export function AssetsPage() {
     }
   };
 
+  const updateFormField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const updateInventoryDetail = (field, value) => setForm((current) => ({
+    ...current,
+    inventory_details: { ...(current.inventory_details || {}), [field]: value },
+  }));
+  const isComputer = form.asset_class === "Equipment" && ["Computer", "Desktop", "Laptop"].includes(form.equipment_category);
+  const isComputingDevice = isComputer || (form.asset_class === "Equipment" && form.equipment_category === "Server");
+  const isFurniture = form.asset_class === "Furniture";
+  const showIpAddress = isComputingDevice || ["Printer", "Photocopier", "Smart board", "Networking"].includes(form.equipment_category);
+  const categoryFields = CATEGORY_FORM_FIELDS[form.equipment_category] || [];
+
   const handleSave = async () => {
-    if (!form.asset_id) {
+    if (!form.asset_id.trim()) {
       setError("Asset ID (e.g. MoDE/FIN/001) is required.");
       return;
     }
@@ -238,14 +725,16 @@ export function AssetsPage() {
       const fieldsToSave = editAsset ? EDITABLE_ASSET_FIELDS : Object.keys(form);
       fieldsToSave.forEach((key) => {
         if (form[key] !== null && form[key] !== undefined) {
-          formData.append(key, form[key]);
+          formData.append(key, typeof form[key] === "object" ? JSON.stringify(form[key]) : form[key]);
         }
       });
+      formData.set("asset_id", form.asset_id.trim());
 
       if (!editAsset) {
         const compositeName = `${form.brand || ""} ${form.model || ""}`.trim() || form.equipment_name || "Device";
         formData.set("asset_name", compositeName);
         formData.set("category", form.equipment_category);
+        formData.set("asset_class", form.asset_class);
         formData.set("status", form.operational_status);
 
         if (imageFile) {
@@ -332,21 +821,23 @@ export function AssetsPage() {
   }
 
   const { stats = {}, assets = [], activities = [] } = data;
+  const formTypeOptions = [...new Set([
+    ...(ASSET_CLASS_TYPES[form.asset_class] || []),
+    ...assets
+      .filter((asset) => resolveAssetClass(asset) === form.asset_class)
+      .map(resolveAssetType),
+    form.equipment_category,
+  ].filter(Boolean))].sort();
 
   // Filter logic
   const filteredAssets = assets.filter((asset) => {
     // Division filter
-    if (selectedDivision !== "All" && asset.division !== selectedDivision) {
+    if (selectedDivision !== "All" && (asset.division || "Unassigned") !== selectedDivision) {
       return false;
     }
     // Category filter
-    if (
-      selectedCategory !== "All" &&
-      asset.equipment_category !== selectedCategory &&
-      asset.category !== selectedCategory
-    ) {
-      return false;
-    }
+    if (selectedCategory !== "All" && resolveAssetClass(asset) !== selectedCategory) return false;
+    if (selectedType !== "All" && resolveAssetType(asset) !== selectedType) return false;
     // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -373,9 +864,86 @@ export function AssetsPage() {
     }
     return true;
   });
+  const assetClassOptions = [...new Set([
+    ...ASSET_CLASSES,
+    ...assets.map(resolveAssetClass).filter(Boolean),
+  ])].sort();
+  const databaseDivisions = [...new Set(assets.map((asset) => asset.division).filter(Boolean))].sort();
+  const divisionFilterOptions = [
+    ...(assets.some((asset) => !asset.division) ? ["Unassigned"] : []),
+    ...databaseDivisions,
+  ].sort();
+  const assetFormClassOptions = assetClassOptions;
+  const assetListAssets = filteredAssets.filter((asset) => {
+    if (assetListDivision !== "All" && (asset.division || "Unassigned") !== assetListDivision) return false;
+    if (assetListClass !== "All" && resolveAssetClass(asset) !== assetListClass) return false;
+    if (assetListType !== "All" && resolveAssetType(asset) !== assetListType) return false;
+    const query = assetListSearch.trim().toLowerCase();
+    return !query || [
+      asset.asset_id,
+      asset.asset_tag_number,
+      asset.asset_name,
+      asset.equipment_name,
+      resolveAssetClass(asset),
+      resolveAssetType(asset),
+    ].some((value) => String(value ?? "").toLowerCase().includes(query));
+  });
+  const selectedRegisterAsset = assetListAssets.find((asset) => asset.id === selectedRegisterAssetId) || null;
+  const displayedAssets = selectedRegisterAsset
+    ? [selectedRegisterAsset]
+    : assetListAssets.slice(0, visibleAssetCount);
+  const assetListTypeOptions = [...new Set([
+    ...(assetListClass === "All"
+      ? ALL_ASSET_TYPES
+      : ASSET_CLASS_TYPES[assetListClass] || []),
+    ...filteredAssets
+    .filter((asset) => (assetListClass === "All" || resolveAssetClass(asset) === assetListClass)
+      && (assetListDivision === "All" || (asset.division || "Unassigned") === assetListDivision))
+    .map(resolveAssetType)
+    .filter(Boolean),
+  ])].sort();
+
+  const categoryCounts = assets.reduce((counts, asset) => {
+    const category = resolveAssetClass(asset);
+    counts[category] = (counts[category] || 0) + 1;
+    return counts;
+  }, {});
+  const typeOptions = [...new Set([
+    ...(selectedCategory === "All"
+      ? ALL_ASSET_TYPES
+      : ASSET_CLASS_TYPES[selectedCategory] || []),
+    ...assets
+    .filter((asset) => (selectedCategory === "All" || resolveAssetClass(asset) === selectedCategory)
+      && (selectedDivision === "All" || (asset.division || "Unassigned") === selectedDivision))
+    .map(resolveAssetType)
+    .filter(Boolean),
+  ])].sort();
+  const divisionOptions = ["All", ...divisionFilterOptions];
+
+  const selectedAssets = assets.filter((asset) => selectedAssetIds.includes(asset.id));
+  const deepLinkAssetId = new URLSearchParams(window.location.search).get("asset");
+  const detailAsset = selectedAsset
+    ? assets.find((asset) => asset.id === selectedAsset.id) || selectedAsset
+    : assets.find((asset) => asset.asset_id === deepLinkAssetId) || null;
 
   return (
-    <div className="space-y-6">
+    <div className="asset-register">
+      {surveyOpen && (
+        <AssetSurveyPage
+          assets={assets}
+          onBack={() => setSurveyOpen(false)}
+          onCompleted={fetchAll}
+        />
+      )}
+      {!surveyOpen && detailAsset && (
+        <AssetDetailsPage
+          asset={detailAsset}
+          onBack={closeAssetDetails}
+          onEdit={() => { setSelectedAsset(null); openEdit(detailAsset); }}
+          onPrintQr={() => openQrModal(detailAsset)}
+        />
+      )}
+      <div className={surveyOpen || detailAsset ? "hidden" : "space-y-6"}>
       {/* Top Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-[var(--bg-panel)] border border-[var(--border-main)] rounded-2xl p-5 flex flex-col relative overflow-hidden shadow-sm">
@@ -391,7 +959,7 @@ export function AssetsPage() {
             {stats.totalAssets || assets.length}
           </h3>
           <p className="text-xs font-medium text-[var(--text-muted)] mt-1">
-            Registered Ministry Devices
+            Registered Ministry Assets
           </p>
         </div>
 
@@ -456,11 +1024,25 @@ export function AssetsPage() {
               Ministry Asset Register & QR Codes
             </h2>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Official IT inventory of the Ministry of Digital Economy (MoDE). Showing{" "}
-              <strong className="text-[var(--text-main)]">{filteredAssets.length}</strong> of {assets.length} devices.
+              Official inventory of the Ministry of Digital Economy (MoDE). Showing{" "}
+              <strong className="text-[var(--text-main)]">{filteredAssets.length}</strong> of {assets.length} assets.
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={openSurvey}
+              className="flex items-center gap-2 rounded-xl border border-[var(--border-main)] px-4 py-2 text-sm font-semibold text-[var(--text-main)] hover:border-indigo-400"
+            >
+              <ClipboardCheck className="h-4 w-4" /> Board of Survey
+            </button>
+            {selectedAssets.length > 0 && (
+              <button
+                onClick={() => setBatchQrModalOpen(true)}
+                className="flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white"
+              >
+                <Printer className="h-4 w-4" /> Print {selectedAssets.length} QR labels
+              </button>
+            )}
             <button
               onClick={openCreate}
               className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold px-4 py-2 rounded-xl transition-all shadow-md text-sm"
@@ -469,6 +1051,41 @@ export function AssetsPage() {
             </button>
           </div>
         </div>
+
+        <section aria-label="Asset categories" className="flex gap-2 overflow-x-auto pb-2">
+          <button
+            type="button"
+            aria-pressed={selectedCategory === "All"}
+            onClick={() => {
+              setSelectedCategory("All");
+              setSelectedType("All");
+            }}
+            className={`flex w-28 shrink-0 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors ${selectedCategory === "All" ? "border-indigo-500 bg-indigo-500/10 text-indigo-600" : "border-[var(--border-main)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:border-indigo-300"}`}
+          >
+            <Database className="h-5 w-5" />
+            <span className="text-xs font-semibold">All assets</span>
+            <span className="text-[11px]">{assets.length}</span>
+          </button>
+          {assetClassOptions.map((assetClass) => {
+            const Icon = CATEGORY_ICONS[assetClass] || Database;
+            return (
+              <button
+                type="button"
+                key={assetClass}
+                aria-pressed={selectedCategory === assetClass}
+                onClick={() => {
+                  setSelectedCategory(assetClass);
+                  setSelectedType("All");
+                }}
+                className={`flex w-28 shrink-0 flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors ${selectedCategory === assetClass ? "border-indigo-500 bg-indigo-500/10 text-indigo-600" : "border-[var(--border-main)] bg-[var(--bg-panel)] text-[var(--text-muted)] hover:border-indigo-300"}`}
+              >
+                <Icon className="h-5 w-5" />
+                <span className="text-xs font-semibold">{assetClass}</span>
+                <span className="text-[11px]">{categoryCounts[assetClass] || 0}</span>
+              </button>
+            );
+          })}
+        </section>
 
         {/* Filter Toolbar */}
         <div className="bg-[var(--bg-panel)] border border-[var(--border-main)] p-4 rounded-2xl flex flex-wrap items-center gap-3">
@@ -497,10 +1114,13 @@ export function AssetsPage() {
             <span className="text-xs font-semibold text-[var(--text-muted)]">Division:</span>
             <select
               value={selectedDivision}
-              onChange={(e) => setSelectedDivision(e.target.value)}
+              onChange={(e) => {
+                setSelectedDivision(e.target.value);
+                setSelectedType("All");
+              }}
               className="bg-[var(--bg-soft)] border border-[var(--border-main)] text-xs text-[var(--text-main)] rounded-xl px-3 py-2 font-medium focus:outline-none focus:border-indigo-500"
             >
-              {DIVISIONS.map((d) => (
+              {divisionOptions.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
@@ -508,15 +1128,18 @@ export function AssetsPage() {
             </select>
           </div>
 
-          {/* Category Filter */}
+          {/* Asset class filter */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">Category:</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Class:</span>
             <select
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setSelectedType("All");
+              }}
               className="bg-[var(--bg-soft)] border border-[var(--border-main)] text-xs text-[var(--text-main)] rounded-xl px-3 py-2 font-medium focus:outline-none focus:border-indigo-500"
             >
-              {CATEGORIES.map((c) => (
+              {["All", ...assetClassOptions].map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -524,12 +1147,29 @@ export function AssetsPage() {
             </select>
           </div>
 
-          {(selectedDivision !== "All" || selectedCategory !== "All" || searchQuery) && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">Type:</span>
+            <select
+              value={selectedType}
+              onChange={(event) => setSelectedType(event.target.value)}
+              className="bg-[var(--bg-soft)] border border-[var(--border-main)] text-xs text-[var(--text-main)] rounded-xl px-3 py-2 font-medium focus:outline-none focus:border-indigo-500"
+            >
+              <option value="All">All types</option>
+              {typeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
+            </select>
+          </div>
+
+          {(selectedDivision !== "All" || selectedCategory !== "All" || selectedType !== "All" || searchQuery) && (
             <button
               onClick={() => {
                 setSelectedDivision("All");
                 setSelectedCategory("All");
+                setSelectedType("All");
                 setSearchQuery("");
+                setAssetListSearch("");
+                setAssetListClass("All");
+                setAssetListType("All");
+                setAssetListDivision("All");
               }}
               className="text-xs font-semibold text-indigo-600 hover:text-indigo-500 px-2 py-1 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-colors"
             >
@@ -539,32 +1179,141 @@ export function AssetsPage() {
         </div>
 
         {/* Table Area */}
-        <div className="bg-[var(--bg-panel)] border border-[var(--border-main)] rounded-2xl overflow-hidden shadow-sm">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)]">
+          <aside className="space-y-3 rounded-2xl border border-[var(--border-main)] bg-[var(--bg-panel)] p-4 lg:sticky lg:top-4">
+            <div>
+              <h3 className="font-bold text-[var(--text-main)]">Assets</h3>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">{assetListAssets.length} matching assets</p>
+            </div>
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="search"
+                value={assetListSearch}
+                onChange={(event) => {
+                  setAssetListSearch(event.target.value);
+                  setVisibleAssetCount(ASSET_PAGE_SIZE);
+                }}
+                placeholder="Search asset number..."
+                aria-label="Search assets by number, class, or type"
+                className="w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] py-2 pl-9 pr-3 text-sm text-[var(--text-main)]"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-[var(--text-muted)]">
+              Division
+              <select
+                value={assetListDivision}
+                onChange={(event) => {
+                  setAssetListDivision(event.target.value);
+                  setVisibleAssetCount(ASSET_PAGE_SIZE);
+                }}
+                className="mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-3 py-2 text-sm text-[var(--text-main)]"
+              >
+                <option value="All">All divisions</option>
+                {divisionFilterOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-[var(--text-muted)]">
+              Asset class
+              <select
+                value={assetListClass}
+                onChange={(event) => {
+                  setAssetListClass(event.target.value);
+                  setVisibleAssetCount(ASSET_PAGE_SIZE);
+                }}
+                className="mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-3 py-2 text-sm text-[var(--text-main)]"
+              >
+                <option value="All">All classes</option>
+                {assetClassOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-[var(--text-muted)]">
+              Asset type
+              <select
+                value={assetListType}
+                onChange={(event) => {
+                  setAssetListType(event.target.value);
+                  setVisibleAssetCount(ASSET_PAGE_SIZE);
+                }}
+                className="mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-3 py-2 text-sm text-[var(--text-main)]"
+              >
+                <option value="All">All types</option>
+                {assetListTypeOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+            <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+              {assetListAssets.slice(0, visibleAssetCount).map((asset) => {
+                const selected = asset.id === selectedRegisterAssetId;
+                return (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => setSelectedRegisterAssetId(selected ? null : asset.id)}
+                    aria-pressed={selected}
+                    className={`w-full rounded-xl border p-3 text-left ${selected ? "border-indigo-500 bg-indigo-500/10" : "border-[var(--border-main)] hover:border-indigo-300"}`}
+                  >
+                    <span className="block truncate text-sm font-bold text-[var(--text-main)]">{asset.asset_id || `#AST-${asset.id}`}</span>
+                    <span className="mt-1 block truncate text-xs text-[var(--text-muted)]">{asset.equipment_name || asset.asset_name || "Asset"}</span>
+                    <span className="mt-1 block truncate text-[10px] text-[var(--text-muted)]">{resolveAssetClass(asset)} · {resolveAssetType(asset)}</span>
+                  </button>
+                );
+              })}
+              {assetListAssets.length === 0 && (
+                <p className="py-4 text-center text-sm text-[var(--text-muted)]">No matching assets found.</p>
+              )}
+            </div>
+            {visibleAssetCount < assetListAssets.length && (
+              <button
+                type="button"
+                onClick={() => setVisibleAssetCount((count) => count + ASSET_PAGE_SIZE)}
+                className="w-full rounded-lg border border-[var(--border-main)] px-3 py-2 text-sm font-semibold text-[var(--text-main)] hover:border-indigo-400"
+              >
+                Show more assets
+              </button>
+            )}
+          </aside>
+          <div className="min-w-0">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
-                <tr className="border-b border-[var(--border-main)] bg-[var(--bg-soft)] text-[var(--text-muted)] uppercase tracking-wider font-bold text-[10px]">
+                <tr className="border-b border-slate-200 bg-white text-slate-600 uppercase tracking-wider font-bold text-[10px]">
+                  <th className="px-3 py-3 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible assets"
+                      checked={displayedAssets.length > 0 && displayedAssets.every((asset) => selectedAssetIds.includes(asset.id))}
+                      onChange={() => {
+                        const visibleIds = displayedAssets.map((asset) => asset.id);
+                        const allSelected = visibleIds.every((id) => selectedAssetIds.includes(id));
+                        setSelectedAssetIds(allSelected
+                          ? selectedAssetIds.filter((id) => !visibleIds.includes(id))
+                          : [...new Set([...selectedAssetIds, ...visibleIds])]);
+                      }}
+                    />
+                  </th>
                   <th className="px-4 py-3 text-center">QR Code</th>
                   <th className="px-4 py-3">Asset ID / Tag</th>
-                  <th className="px-4 py-3">Device / Model</th>
-                  <th className="px-4 py-3">Serial Number</th>
-                  <th className="px-4 py-3">Specs (Processor / RAM / Storage / OS)</th>
+                  <th className="px-4 py-3">Asset / Model</th>
+                  <th className="hidden px-4 py-3">Serial Number</th>
+                  <th className="hidden px-4 py-3">Technical specifications</th>
                   <th className="px-4 py-3">Division</th>
-                  <th className="px-4 py-3">Assigned Officer</th>
-                  <th className="px-4 py-3">Condition & Status</th>
+                  <th className="hidden px-4 py-3">Assigned Officer</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Condition</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-main)]">
-                {filteredAssets.length === 0 ? (
+              <tbody className="divide-y divide-slate-200 bg-white">
+                {displayedAssets.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="px-5 py-12 text-center text-[var(--text-muted)]">
+                    <td colSpan="8" className="bg-white px-5 py-12 text-center text-[var(--text-muted)]">
                       <Database className="w-8 h-8 mx-auto mb-2 opacity-40" />
                       <p className="font-semibold">No assets found matching the criteria.</p>
                     </td>
                   </tr>
                 ) : (
-                  filteredAssets.map((asset) => {
+                  displayedAssets.map((asset) => {
                     const qrUrl = asset.qr_code_path
                       ? `${BASE_URL}/${asset.qr_code_path.replace(/\\/g, "/")}?v=${encodeURIComponent(asset.updated_at || "")}`
                       : null;
@@ -572,8 +1321,18 @@ export function AssetsPage() {
                     return (
                       <tr
                         key={asset.id}
-                        className="hover:bg-[var(--bg-soft)]/60 transition-colors group"
+                        className="bg-white hover:bg-slate-50 transition-colors group"
                       >
+                        <td className="px-3 py-3 text-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${asset.asset_id || asset.asset_name}`}
+                            checked={selectedAssetIds.includes(asset.id)}
+                            onChange={() => setSelectedAssetIds((current) => current.includes(asset.id)
+                              ? current.filter((id) => id !== asset.id)
+                              : [...current, asset.id])}
+                          />
+                        </td>
                         {/* QR Code Column */}
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           {qrUrl ? (
@@ -618,8 +1377,9 @@ export function AssetsPage() {
                           </div>
                           <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5">
                             <span className="px-1.5 py-0.2 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 font-medium text-[10px]">
-                              {asset.equipment_category || asset.category}
+                              {asset.asset_class || resolveAssetClass(asset)}
                             </span>
+                            <span>{asset.equipment_category || asset.category || resolveAssetType(asset)}</span>
                             {asset.equipment_name && (
                               <span className="truncate">{asset.equipment_name}</span>
                             )}
@@ -627,7 +1387,7 @@ export function AssetsPage() {
                         </td>
 
                         {/* Serial Number */}
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="hidden px-4 py-3 whitespace-nowrap">
                           {asset.serial_id && asset.serial_id !== "-" ? (
                             <div className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-main)] bg-[var(--bg-soft)] px-2 py-1 rounded border border-[var(--border-main)]">
                               <span className="truncate max-w-[140px]" title={asset.serial_id}>
@@ -651,7 +1411,7 @@ export function AssetsPage() {
                         </td>
 
                         {/* Specs */}
-                        <td className="px-4 py-3 max-w-[240px]">
+                        <td className="hidden px-4 py-3 max-w-[240px]">
                           {asset.processor && asset.processor !== "-" ? (
                             <div className="space-y-0.5">
                               <div className="font-medium text-[var(--text-main)] truncate" title={asset.processor}>
@@ -683,7 +1443,7 @@ export function AssetsPage() {
                         </td>
 
                         {/* Assigned Officer */}
-                        <td className="px-4 py-3">
+                        <td className="hidden px-4 py-3">
                           {asset.assigned_officer && asset.assigned_officer !== "-" ? (
                             <div>
                               <div className="font-semibold text-[var(--text-main)]">
@@ -700,10 +1460,14 @@ export function AssetsPage() {
                           )}
                         </td>
 
-                        {/* Condition & Status */}
-                        <td className="px-4 py-3 whitespace-nowrap space-y-1">
-                          <div>{renderStatus(asset.operational_status || asset.status)}</div>
-                          <div>{renderCondition(asset.equipment_condition)}</div>
+                        {/* Condition */}
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {renderCondition(asset.equipment_condition)}
+                        </td>
+
+                        {/* Status */}
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {renderStatus(asset.operational_status || asset.status)}
                           {asset.remarks && asset.remarks !== "-" && (
                             <div className="text-[10px] text-amber-600 dark:text-amber-400 max-w-[150px] truncate" title={asset.remarks}>
                               ⚠️ {asset.remarks}
@@ -714,6 +1478,13 @@ export function AssetsPage() {
                         {/* Actions */}
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => openAssetDetails(asset)}
+                              className="text-[var(--text-soft)] hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors"
+                              title="View full asset details"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => openDivisionHistory(asset)}
                               className="text-[var(--text-soft)] hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
@@ -752,8 +1523,19 @@ export function AssetsPage() {
             </table>
           </div>
         </div>
+        {!selectedRegisterAsset && visibleAssetCount < assetListAssets.length && (
+          <button
+            type="button"
+            onClick={() => setVisibleAssetCount((count) => count + ASSET_PAGE_SIZE)}
+            className="mt-3 w-full rounded-xl border border-[var(--border-main)] bg-[var(--bg-panel)] px-4 py-3 text-sm font-semibold text-[var(--text-main)] hover:border-indigo-400"
+          >
+            Show more assets
+          </button>
+        )}
+        </div>
       </div>
-
+      </div>
+      </div>
       <Modal
         open={historyModalOpen}
         onClose={() => setHistoryModalOpen(false)}
@@ -824,7 +1606,7 @@ export function AssetsPage() {
             <div
               ref={printAreaRef}
               id="printable-sticker"
-              className="bg-white text-slate-900 border-2 border-slate-900 rounded-2xl p-6 shadow-md max-w-sm mx-auto flex flex-col items-center text-center relative"
+              className="asset-qr-print-area bg-white text-slate-900 border-2 border-slate-900 rounded-2xl p-6 shadow-md max-w-sm mx-auto flex flex-col items-center text-center relative"
             >
               {/* Header */}
               <div className="border-b border-slate-300 pb-3 w-full mb-3">
@@ -941,6 +1723,37 @@ export function AssetsPage() {
         )}
       </Modal>
 
+      <Modal
+        open={batchQrModalOpen}
+        onClose={() => setBatchQrModalOpen(false)}
+        title={`Print ${selectedAssets.length} asset QR labels`}
+        wide
+      >
+        <div className="space-y-4">
+          <div className="asset-qr-print-area asset-qr-batch-area grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {selectedAssets.map((asset) => (
+              <article key={asset.id} className="flex flex-col items-center rounded-xl border-2 border-slate-800 bg-white p-3 text-center text-slate-900">
+                <p className="text-[9px] font-black uppercase tracking-wider text-indigo-900">Ministry of Digital Economy</p>
+                <p className="mt-1 text-[10px] font-bold text-indigo-700">Official Asset Inventory</p>
+                {asset.qr_code_path ? (
+                  <img
+                    src={`${BASE_URL}/${asset.qr_code_path.replace(/\\/g, "/")}?v=${encodeURIComponent(asset.updated_at || "")}`}
+                    alt={`QR code for ${asset.asset_id}`}
+                    className="my-2 h-28 w-28 object-contain"
+                  />
+                ) : <div className="my-2 flex h-28 w-28 items-center justify-center bg-slate-100 text-xs">No QR</div>}
+                <p className="break-all font-mono text-xs font-black">{asset.asset_id}</p>
+                <p className="mt-1 text-[10px]">{asset.equipment_name || asset.asset_name || asset.equipment_category}</p>
+                <p className="text-[9px] text-slate-600">{asset.serial_id || "No serial"} · {asset.division || "Unassigned"}</p>
+              </article>
+            ))}
+          </div>
+          <button onClick={handlePrintSticker} className="print:hidden inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white">
+            <Printer className="h-4 w-4" /> Print selected labels
+          </button>
+        </div>
+      </Modal>
+
       {/* Add / Edit Asset Modal */}
       <Modal
         open={modalOpen}
@@ -957,6 +1770,7 @@ export function AssetsPage() {
               </label>
               <input
                 type="text"
+                required
                 value={form.asset_id}
                 onChange={(e) => setForm({ ...form, asset_id: e.target.value })}
                 placeholder="e.g. MoDE/FIN/001"
@@ -964,9 +1778,9 @@ export function AssetsPage() {
               />
             </div>
 
-            <div className={editAsset ? "hidden" : undefined}>
+            <div>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
-                Serial Number *
+                Serial Number
               </label>
               <input
                 type="text"
@@ -990,33 +1804,61 @@ export function AssetsPage() {
               />
             </div>
 
-            {/* Device Info */}
             <div>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
-                Equipment Category
+                Asset Class
               </label>
               <select
-                value={form.equipment_category}
-                onChange={(e) => setForm({ ...form, equipment_category: e.target.value })}
+                value={form.asset_class}
+                onChange={(event) => {
+                  const assetClass = event.target.value;
+                  const firstType = ASSET_CLASS_TYPES[assetClass]?.[0]
+                    || assets.filter((asset) => resolveAssetClass(asset) === assetClass)
+                      .map(resolveAssetType).find(Boolean)
+                    || "";
+                  setForm((current) => ({
+                    ...current,
+                    asset_class: assetClass,
+                    equipment_category: firstType,
+                    equipment_name: current.equipment_name === current.equipment_category || current.equipment_name === "Laptop computer"
+                      ? firstType
+                      : current.equipment_name,
+                  }));
+                }}
                 className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
               >
-                {CATEGORIES.filter((c) => c !== "All").map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                {assetFormClassOptions.map((assetClass) => <option key={assetClass} value={assetClass}>{assetClass}</option>)}
               </select>
             </div>
 
-            <div className={editAsset ? "hidden" : undefined}>
+            <div>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
-                Equipment Name
+                Asset Type / Item
+              </label>
+              <select
+                value={form.equipment_category}
+                onChange={(event) => setForm((current) => ({
+                  ...current,
+                  equipment_category: event.target.value,
+                  equipment_name: current.equipment_name === current.equipment_category || current.equipment_name === "Laptop computer"
+                    ? event.target.value
+                    : current.equipment_name,
+                }))}
+                className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
+              >
+                {formTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
+                Asset Name / Description
               </label>
               <input
                 type="text"
                 value={form.equipment_name}
                 onChange={(e) => setForm({ ...form, equipment_name: e.target.value })}
-                placeholder="e.g. Laptop computer"
+                placeholder="e.g. Dell Latitude 3520 or dining spoon"
                 className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
               />
             </div>
@@ -1034,7 +1876,7 @@ export function AssetsPage() {
               />
             </div>
 
-            <div className={editAsset ? "hidden" : undefined}>
+            <div>
               <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
                 Model
               </label>
@@ -1047,67 +1889,72 @@ export function AssetsPage() {
               />
             </div>
 
-            {/* Specifications */}
-            <div className={editAsset ? "hidden" : undefined}>
-              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
-                Processor
-              </label>
-              <input
-                type="text"
-                value={form.processor}
-                onChange={(e) => setForm({ ...form, processor: e.target.value })}
-                placeholder="e.g. Intel core i5"
-                className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
-              />
-            </div>
+            {isComputingDevice && (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
+                    Processor
+                  </label>
+                  <input
+                    type="text"
+                    value={form.processor}
+                    onChange={(e) => setForm({ ...form, processor: e.target.value })}
+                    placeholder="e.g. Intel core i5"
+                    className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
-                RAM & Storage
-              </label>
-              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
+                    RAM & Storage
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={form.ram}
+                      onChange={(e) => setForm({ ...form, ram: e.target.value })}
+                      placeholder="8gb"
+                      className="bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
+                    />
+                    <input
+                      type="text"
+                      value={form.storage}
+                      onChange={(e) => setForm({ ...form, storage: e.target.value })}
+                      placeholder="256gb"
+                      className="bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
+                    Operating System
+                  </label>
+                  <input
+                    type="text"
+                    value={form.operating_system}
+                    onChange={(e) => setForm({ ...form, operating_system: e.target.value })}
+                    placeholder="e.g. Windows 11 pro"
+                    className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </>
+            )}
+
+            {showIpAddress && (
+              <div>
+                <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
+                  IP Address (if applicable)
+                </label>
                 <input
                   type="text"
-                  value={form.ram}
-                  onChange={(e) => setForm({ ...form, ram: e.target.value })}
-                  placeholder="8gb"
-                  className="bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
-                />
-                <input
-                  type="text"
-                  value={form.storage}
-                  onChange={(e) => setForm({ ...form, storage: e.target.value })}
-                  placeholder="256gb"
-                  className="bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
+                  value={form.ip_address}
+                  onChange={(e) => setForm({ ...form, ip_address: e.target.value })}
+                  placeholder="e.g. 10.81.14.29"
+                  className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none focus:border-indigo-500"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
-                Operating System
-              </label>
-              <input
-                type="text"
-                value={form.operating_system}
-                onChange={(e) => setForm({ ...form, operating_system: e.target.value })}
-                placeholder="e.g. Windows 11 pro"
-                className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div className={editAsset ? "hidden" : undefined}>
-              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">
-                IP Address (if applicable)
-              </label>
-              <input
-                type="text"
-                value={form.ip_address}
-                onChange={(e) => setForm({ ...form, ip_address: e.target.value })}
-                placeholder="e.g. 10.81.14.29"
-                className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] font-mono focus:outline-none focus:border-indigo-500"
-              />
-            </div>
+            )}
 
             {/* Division & Custody */}
             <div>
@@ -1120,7 +1967,10 @@ export function AssetsPage() {
                 className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
               >
                 <option value="">Unassigned</option>
-                {DIVISIONS.filter((d) => d !== "All").map((d) => (
+                {form.division && !databaseDivisions.includes(form.division) && (
+                  <option value={form.division}>{form.division}</option>
+                )}
+                {databaseDivisions.map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>
@@ -1186,6 +2036,9 @@ export function AssetsPage() {
                 <option value="Broken">Broken</option>
                 <option value="Unpack">Unpack</option>
                 <option value="No use">No use</option>
+                <option value="Sale">Sale</option>
+                <option value="Destroy">Destroy</option>
+                <option value="Transfer">Transfer</option>
               </select>
             </div>
 
@@ -1200,6 +2053,115 @@ export function AssetsPage() {
                 placeholder="e.g. Laptop charger is faulty"
                 className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)] focus:outline-none focus:border-indigo-500"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">Purchase / transfer date</label>
+              <input type="date" value={form.purchase_date} onChange={(e) => updateFormField("purchase_date", e.target.value)} className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)]" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">Purchased / transferred from</label>
+              <input value={form.purchased_from} onChange={(e) => updateFormField("purchased_from", e.target.value)} className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)]" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">Premises / store</label>
+              <input value={form.premises} onChange={(e) => updateFormField("premises", e.target.value)} className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)]" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">Maintained by</label>
+              <input value={form.maintained_by} onChange={(e) => updateFormField("maintained_by", e.target.value)} className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)]" />
+            </div>
+            {isComputer && (
+              <div className="md:col-span-3 rounded-xl border border-[var(--border-main)] p-4">
+                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[var(--text-main)]">Computer components</h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    ["floppy_disk", "Floppy disk"],
+                    ["cd_rom", "CD-ROM"],
+                    ["sound_card", "Sound card"],
+                    ["tv_card", "TV card (separate)"],
+                    ["network_card", "Network card"],
+                    ["modem_internal", "Modem - internal"],
+                    ["modem_external", "Modem - external"],
+                    ["vga_card", "VGA card"],
+                    ["speaker_internal", "Speaker - internal"],
+                    ["speaker_external", "Speaker - external"],
+                    ["microphone_internal", "Microphone - internal"],
+                    ["microphone_external", "Microphone - external"],
+                  ].map(([field, label]) => (
+                    <label key={field} className="flex items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
+                      {label}
+                      <select value={form.inventory_details?.[field] ?? "No"} onChange={(e) => updateInventoryDetail(field, e.target.value)} className="rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-2 py-1.5 text-[var(--text-main)]">
+                        <option>Yes</option><option>No</option>
+                      </select>
+                    </label>
+                  ))}
+                  {[
+                    ["keyboard", "Keyboard"],
+                    ["mouse", "Mouse"],
+                    ["scanner", "Scanner"],
+                    ["monitor", "Monitor"],
+                  ].map(([field, label]) => (
+                    <label key={field} className="text-xs text-[var(--text-muted)]">
+                      {label}
+                      <input value={form.inventory_details?.[field] || ""} onChange={(e) => updateInventoryDetail(field, e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-2.5 py-2 text-[var(--text-main)]" />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            {isFurniture && (
+              <>
+                {[
+                  ["manufacturer", "Manufacturer"],
+                  ["material", "Material"],
+                  ["asset_size", "Size"],
+                  ["color", "Colour"],
+                  ["shape", "Shape"],
+                  ["total_cost", "Total cost"],
+                  ["warranty", "Warranty"],
+                ].map(([field, label]) => (
+                  <label key={field} className="text-xs font-bold text-[var(--text-muted)]">
+                    {label}
+                    <input type={field === "total_cost" ? "number" : "text"} step={field === "total_cost" ? "0.01" : undefined} value={form[field]} onChange={(e) => updateFormField(field, e.target.value)} className="mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-3 py-2 text-[var(--text-main)]" />
+                  </label>
+                ))}
+              </>
+            )}
+            {categoryFields.length > 0 && (
+              <section className="md:col-span-3 rounded-xl border border-[var(--border-main)] p-4">
+                <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-[var(--text-main)]">
+                  {form.equipment_category} specifications
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {categoryFields.map((field) => (
+                    <label key={field.name} className="text-xs font-semibold text-[var(--text-muted)]">
+                      {field.label}
+                      {field.options ? (
+                        <select
+                          value={form.inventory_details?.[field.name] ?? ""}
+                          onChange={(event) => updateInventoryDetail(field.name, event.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-3 py-2 text-[var(--text-main)]"
+                        >
+                          <option value="">Select</option>
+                          {field.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                        </select>
+                      ) : (
+                        <input
+                          type={field.type || "text"}
+                          min={field.type === "number" ? "0" : undefined}
+                          value={form.inventory_details?.[field.name] ?? ""}
+                          onChange={(event) => updateInventoryDetail(field.name, event.target.value)}
+                          className="mt-1 w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-soft)] px-3 py-2 text-[var(--text-main)]"
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </section>
+            )}
+            <div className="md:col-span-3">
+              <label className="block text-xs font-bold text-[var(--text-muted)] mb-1 uppercase tracking-wider">Other information</label>
+              <textarea rows="3" value={form.other_info} onChange={(e) => updateFormField("other_info", e.target.value)} className="w-full bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-3 py-2 text-xs text-[var(--text-main)]" />
             </div>
           </div>
 

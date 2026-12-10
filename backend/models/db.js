@@ -300,6 +300,7 @@ async function initDB() {
 
     // Ensure rich asset register columns exist
     const assetCols = [
+      { name: "asset_class", type: "VARCHAR(100) NULL" },
       { name: "equipment_category", type: "VARCHAR(100) NULL" },
       { name: "equipment_name", type: "VARCHAR(255) NULL" },
       { name: "brand", type: "VARCHAR(255) NULL" },
@@ -316,14 +317,43 @@ async function initDB() {
       { name: "equipment_condition", type: "VARCHAR(100) NULL" },
       { name: "operational_status", type: "VARCHAR(100) NULL" },
       { name: "remarks", type: "TEXT NULL" },
+      { name: "purchase_date", type: "DATE NULL" },
+      { name: "purchased_from", type: "VARCHAR(255) NULL" },
+      { name: "premises", type: "VARCHAR(255) NULL" },
+      { name: "maintained_by", type: "VARCHAR(255) NULL" },
+      { name: "manufacturer", type: "VARCHAR(255) NULL" },
+      { name: "material", type: "VARCHAR(100) NULL" },
+      { name: "asset_size", type: "VARCHAR(100) NULL" },
+      { name: "color", type: "VARCHAR(100) NULL" },
+      { name: "shape", type: "VARCHAR(100) NULL" },
+      { name: "total_cost", type: "DECIMAL(12,2) NULL" },
+      { name: "warranty", type: "VARCHAR(255) NULL" },
+      { name: "other_info", type: "TEXT NULL" },
+      { name: "inventory_details", type: "JSON NULL" },
       { name: "qr_code_data", type: "TEXT NULL" },
       { name: "qr_code_path", type: "VARCHAR(255) NULL" },
+      { name: "created_at", type: "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP" },
+      { name: "updated_at", type: "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP" },
     ];
     for (const c of assetCols) {
       if (!(await columnExists(conn, "assets", c.name))) {
         await conn.query(`ALTER TABLE assets ADD COLUMN \`${c.name}\` ${c.type}`);
       }
     }
+    await conn.query(`
+      UPDATE assets
+      SET created_at = COALESCE(created_at, CURRENT_TIMESTAMP),
+          updated_at = COALESCE(updated_at, created_at, CURRENT_TIMESTAMP)
+      WHERE created_at IS NULL OR updated_at IS NULL
+    `);
+    await conn.query(`
+      UPDATE assets
+      SET asset_class = CASE
+        WHEN category = 'Furniture' OR equipment_category = 'Furniture' THEN 'Furniture'
+        ELSE 'Equipment'
+      END
+      WHERE asset_class IS NULL OR asset_class = ''
+    `);
 
     await conn.query(`
       CREATE TABLE IF NOT EXISTS project_activities (
@@ -362,6 +392,49 @@ async function initDB() {
         previous_assigned_officer VARCHAR(255) NULL,
         new_assigned_officer VARCHAR(255) NULL,
         changed_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
+      )
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS asset_change_history (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        asset_id INT NOT NULL,
+        changed_by INT NULL,
+        survey_id INT NULL,
+        previous_values JSON NOT NULL,
+        new_values JSON NOT NULL,
+        changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE,
+        FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS asset_surveys (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        year SMALLINT NOT NULL,
+        description VARCHAR(255) NOT NULL,
+        division VARCHAR(100) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'Open',
+        created_by INT NULL,
+        completed_at TIMESTAMP NULL DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS asset_survey_items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        survey_id INT NOT NULL,
+        asset_id INT NOT NULL,
+        baseline_values JSON NOT NULL,
+        proposed_values JSON NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+        surveyed_at TIMESTAMP NULL DEFAULT NULL,
+        UNIQUE KEY uniq_survey_asset (survey_id, asset_id),
+        FOREIGN KEY (survey_id) REFERENCES asset_surveys(id) ON DELETE CASCADE,
         FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
       )
     `);
