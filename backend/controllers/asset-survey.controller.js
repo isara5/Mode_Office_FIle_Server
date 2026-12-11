@@ -187,8 +187,8 @@ exports.getSurvey = async (req, res) => {
 
 exports.submitSurvey = async (req, res) => {
   const submittedItems = req.body?.items;
-  if (!Array.isArray(submittedItems) || submittedItems.length !== 1) {
-    return res.status(400).json({ error: "Apply survey changes to one asset at a time" });
+  if (!Array.isArray(submittedItems) || submittedItems.length === 0) {
+    return res.status(400).json({ error: "Select at least one asset to apply survey changes" });
   }
 
   const conn = await db.getConnection();

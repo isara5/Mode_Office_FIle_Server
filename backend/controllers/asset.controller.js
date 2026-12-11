@@ -14,15 +14,33 @@ if (!fs.existsSync(qrcodeDir)) {
 
 function getFrontendBaseUrl(req) {
   const referrerOrigin = req.get("referer")?.match(/^https?:\/\/[^/]+/)?.[0];
-  return process.env.FRONTEND_URL
+  const configuredOrigins = (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((url) => url.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  if (referrerOrigin && configuredOrigins.includes(referrerOrigin)) {
+    return referrerOrigin;
+  }
+  const reqOrigin = req.get("origin")?.replace(/\/+$/, "");
+  if (reqOrigin && configuredOrigins.includes(reqOrigin)) {
+    return reqOrigin;
+  }
+  return (
+    configuredOrigins[0]
     || referrerOrigin
-    || req.get("origin")
+    || reqOrigin
     || `${req.protocol}://${req.get("host")}`
-    || "http://localhost:5173";
+    || "http://localhost:5173"
+  );
 }
 
 function createQrPayload(asset, requestOrigin) {
-  const origin = (process.env.FRONTEND_URL || requestOrigin || "http://localhost:5173").replace(/\/+$/, "");
+  const configuredOrigins = (process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((url) => url.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const cleanRequestOrigin = requestOrigin?.split(",")[0]?.trim().replace(/\/+$/, "");
+  const origin = cleanRequestOrigin || configuredOrigins[0] || "http://localhost:5173";
   return `${origin}/?asset=${encodeURIComponent(asset.asset_id)}`;
 }
 
@@ -156,11 +174,10 @@ exports.getDashboardData = async (req, res) => {
           if (qrPayload !== asset.qr_code_data) {
             asset.qr_code_path = await writeAssetQr(asset.asset_id, qrPayload);
             await conn.query(
-              "UPDATE assets SET qr_code_data = ?, qr_code_path = ? WHERE id = ?",
+              "UPDATE assets SET qr_code_data = ?, qr_code_path = ?, updated_at = updated_at WHERE id = ?",
               [qrPayload, asset.qr_code_path, asset.id]
             );
             asset.qr_code_data = qrPayload;
-            asset.updated_at = new Date();
           }
         }
       }
