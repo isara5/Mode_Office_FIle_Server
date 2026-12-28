@@ -300,6 +300,7 @@ async function initDB() {
 
     // Ensure rich asset register columns exist
     const assetCols = [
+      { name: "asset_class", type: "VARCHAR(100) NULL" },
       { name: "equipment_category", type: "VARCHAR(100) NULL" },
       { name: "equipment_name", type: "VARCHAR(255) NULL" },
       { name: "brand", type: "VARCHAR(255) NULL" },
@@ -316,14 +317,43 @@ async function initDB() {
       { name: "equipment_condition", type: "VARCHAR(100) NULL" },
       { name: "operational_status", type: "VARCHAR(100) NULL" },
       { name: "remarks", type: "TEXT NULL" },
+      { name: "purchase_date", type: "DATE NULL" },
+      { name: "purchased_from", type: "VARCHAR(255) NULL" },
+      { name: "premises", type: "VARCHAR(255) NULL" },
+      { name: "maintained_by", type: "VARCHAR(255) NULL" },
+      { name: "manufacturer", type: "VARCHAR(255) NULL" },
+      { name: "material", type: "VARCHAR(100) NULL" },
+      { name: "asset_size", type: "VARCHAR(100) NULL" },
+      { name: "color", type: "VARCHAR(100) NULL" },
+      { name: "shape", type: "VARCHAR(100) NULL" },
+      { name: "total_cost", type: "DECIMAL(12,2) NULL" },
+      { name: "warranty", type: "VARCHAR(255) NULL" },
+      { name: "other_info", type: "TEXT NULL" },
+      { name: "inventory_details", type: "JSON NULL" },
       { name: "qr_code_data", type: "TEXT NULL" },
       { name: "qr_code_path", type: "VARCHAR(255) NULL" },
+      { name: "created_at", type: "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP" },
+      { name: "updated_at", type: "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP" },
     ];
     for (const c of assetCols) {
       if (!(await columnExists(conn, "assets", c.name))) {
         await conn.query(`ALTER TABLE assets ADD COLUMN \`${c.name}\` ${c.type}`);
       }
     }
+    await conn.query(`
+      UPDATE assets
+      SET created_at = COALESCE(created_at, CURRENT_TIMESTAMP),
+          updated_at = COALESCE(updated_at, created_at, CURRENT_TIMESTAMP)
+      WHERE created_at IS NULL OR updated_at IS NULL
+    `);
+    await conn.query(`
+      UPDATE assets
+      SET asset_class = CASE
+        WHEN category = 'Furniture' OR equipment_category = 'Furniture' THEN 'Furniture'
+        ELSE 'Equipment'
+      END
+      WHERE asset_class IS NULL OR asset_class = ''
+    `);
 
     await conn.query(`
       CREATE TABLE IF NOT EXISTS project_activities (
@@ -352,6 +382,125 @@ async function initDB() {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
       )
     `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS asset_division_history (
+        id               INT AUTO_INCREMENT PRIMARY KEY,
+        asset_id         INT NOT NULL,
+        previous_division VARCHAR(100) NULL,
+        new_division     VARCHAR(100) NULL,
+        previous_assigned_officer VARCHAR(255) NULL,
+        new_assigned_officer VARCHAR(255) NULL,
+        changed_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
+      )
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS asset_change_history (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        asset_id INT NOT NULL,
+        changed_by INT NULL,
+        survey_id INT NULL,
+        previous_values JSON NOT NULL,
+        new_values JSON NOT NULL,
+        changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE,
+        FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS asset_surveys (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        year SMALLINT NOT NULL,
+        description VARCHAR(255) NOT NULL,
+        division VARCHAR(100) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'Open',
+        created_by INT NULL,
+        completed_at TIMESTAMP NULL DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS asset_survey_items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        survey_id INT NOT NULL,
+        asset_id INT NOT NULL,
+        baseline_values JSON NOT NULL,
+        proposed_values JSON NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+        surveyed_at TIMESTAMP NULL DEFAULT NULL,
+        UNIQUE KEY uniq_survey_asset (survey_id, asset_id),
+        FOREIGN KEY (survey_id) REFERENCES asset_surveys(id) ON DELETE CASCADE,
+        FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE CASCADE
+      )
+    `);
+
+    if (!(await columnExists(conn, "asset_division_history", "previous_assigned_officer"))) {
+      await conn.query(
+        "ALTER TABLE asset_division_history ADD COLUMN previous_assigned_officer VARCHAR(255) NULL AFTER new_division"
+      );
+    }
+    if (!(await columnExists(conn, "asset_division_history", "new_assigned_officer"))) {
+      await conn.query(
+        "ALTER TABLE asset_division_history ADD COLUMN new_assigned_officer VARCHAR(255) NULL AFTER previous_assigned_officer"
+      );
+    }
+
+    const [divisionHistoryToBackfill] = await conn.query(`
+      SELECT h.id, h.asset_id, h.changed_at, a.assigned_officer AS current_assigned_officer
+      FROM asset_division_history h
+      JOIN assets a ON a.id = h.asset_id
+      WHERE h.previous_assigned_officer IS NULL
+         OR h.new_assigned_officer IS NULL
+      ORDER BY h.asset_id, h.changed_at, h.id
+    `);
+    const [reassignmentActivities] = divisionHistoryToBackfill.length
+      ? await conn.query(`
+          SELECT asset_id, description, created_at
+          FROM asset_activities
+          WHERE action_type = 'Reassigned'
+            AND asset_id IN (
+              SELECT DISTINCT asset_id
+              FROM asset_division_history
+              WHERE previous_assigned_officer IS NULL
+            )
+          ORDER BY created_at, id
+        `)
+      : [[]];
+    const reassignmentsByAsset = new Map();
+    for (const activity of reassignmentActivities) {
+      if (!reassignmentsByAsset.has(activity.asset_id)) {
+        reassignmentsByAsset.set(activity.asset_id, []);
+      }
+      reassignmentsByAsset.get(activity.asset_id).push(activity);
+    }
+
+    for (const history of divisionHistoryToBackfill) {
+      const activities = reassignmentsByAsset.get(history.asset_id) || [];
+      const historyTimestamp = new Date(history.changed_at).getTime();
+      const previousAssignment = activities
+        .filter((activity) => new Date(activity.created_at).getTime() <= historyTimestamp)
+        .pop();
+      const loggedOfficer = previousAssignment?.description?.match(
+        /^Asset assigned to officer (.*)\.$/
+      )?.[1];
+      const previousOfficer = loggedOfficer || history.current_assigned_officer;
+      const newOfficer = previousOfficer;
+
+      if (previousOfficer || newOfficer) {
+        await conn.query(
+          `UPDATE asset_division_history
+           SET previous_assigned_officer = COALESCE(previous_assigned_officer, ?),
+               new_assigned_officer = COALESCE(new_assigned_officer, ?)
+           WHERE id = ?`,
+          [previousOfficer || null, newOfficer || null, history.id]
+        );
+      }
+    }
 
     // Backfill old single-assignee tasks into task_assignments once.
     await conn.query(

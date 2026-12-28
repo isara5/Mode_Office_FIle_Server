@@ -14,11 +14,14 @@ import { UsersPage } from "./pages/admin/UsersPage";
 import { DepartmentsPage } from "./pages/admin/DepartmentsPage";
 import { PersonsPage } from "./pages/admin/PersonsPage";
 import { AssetsPage } from "./pages/admin/AssetsPage";
+import { AssetDivisionHistoryPage } from "./pages/admin/AssetDivisionHistoryPage";
 import { GovScribePage } from "./pages/GovScribePage";
 
 function AppRouter() {
   const { user } = useAuth();
-  const [page, setPage] = useState("dashboard");
+  const [page, setPage] = useState(() =>
+    new URLSearchParams(window.location.search).has("asset") ? "assets" : "dashboard"
+  );
 
   useEffect(() => {
     if (user?.role !== "admin" && page === "logs") {
@@ -40,6 +43,7 @@ function AppRouter() {
     departments:          DepartmentsPage,
     persons:              PersonsPage,
     assets:               AssetsPage,
+    assetDivisionHistory: AssetDivisionHistoryPage,
   }[page] || DashboardPage;
 
   return (
