@@ -1,15 +1,36 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenAI } = require("@google/genai");
 const PDFDocument = require("pdfkit");
 const path = require("path");
 const fs = require("fs");
 const { db } = require("../models/db");
 
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-4-hydrogen";
+
+function getGeminiApiKey() {
+  return (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+}
+
 /**
  * Helper to check if we should fall back to mock data
  */
 function shouldMock() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  return !apiKey || apiKey.startsWith("AQ.") || apiKey === "your_gemini_api_key_here";
+  const apiKey = getGeminiApiKey();
+  return (
+    !apiKey ||
+    apiKey === "your_gemini_api_key_here" ||
+    apiKey === "your_google_api_key_here"
+  );
+}
+
+function isApiKeyError(error) {
+  const msg = error?.message || "";
+  return (
+    error?.status === 401 ||
+    error?.status === 403 ||
+    msg.includes("API_KEY_INVALID") ||
+    msg.includes("API key not valid") ||
+    msg.includes("UNAUTHENTICATED")
+  );
 }
 
 /**
@@ -147,21 +168,33 @@ function generateAdvancedMockAudit(content) {
 }
 
 /**
- * Helper to get the Gemini model instance.
+ * Helper to call Gemini Interactions API with structured JSON output.
  */
-function getGeminiModel(systemInstruction) {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function callGeminiJson({ systemInstruction, prompt, schema }) {
+  const apiKey = getGeminiApiKey();
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not defined in the server environment. Please define it in your backend .env file.");
   }
-  const genAI = new GoogleGenerativeAI(apiKey);
-  return genAI.getGenerativeModel({
-    model: "gemini-2.5-flash",
-    generationConfig: {
-      responseMimeType: "application/json",
+
+  const ai = new GoogleGenAI({ apiKey });
+  const interaction = await ai.interactions.create({
+    model: DEFAULT_GEMINI_MODEL,
+    system_instruction: systemInstruction,
+    input: prompt,
+    store: false,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema,
     },
-    systemInstruction,
   });
+
+  const responseText = interaction.output_text;
+  if (!responseText) {
+    throw new Error("Empty response received from the Gemini model.");
+  }
+
+  return JSON.parse(responseText.trim());
 }
 
 /**
@@ -176,37 +209,40 @@ exports.generate = async (req, res) => {
     }
 
     if (shouldMock()) {
-      console.warn("⚠️  GEMINI_API_KEY is missing or invalid. Falling back to mock letter generation.");
+      console.warn("⚠️  GEMINI_API_KEY is missing or placeholder. Falling back to mock letter generation.");
       const mockResult = generateAdvancedMockLetter(subject, recipientDesignation, recipientCompany);
       return res.json(mockResult);
     }
 
     const systemInstruction =
-      "You are an elite Government Administrative AI Assistant operating in a high-level official state office. Your task is to draft formal, official correspondence that matches the administrative templates of ministries and state departments. Structure the letter with: an introduction paragraph presenting the request, a detailed rationale paragraph supporting it, and a polite, formal conclusion paragraph. Use passive voice, highly formal administrative vocabulary, and avoid abbreviations. Output strictly in JSON format without markdown. Schema: { \"content\": \"String containing the body paragraphs separated by double-newlines.\" }";
-
-    const model = getGeminiModel(systemInstruction);
+      "You are an elite Government Administrative AI Assistant operating in a high-level official state office. Your task is to draft formal, official correspondence that matches the administrative templates of ministries and state departments. Structure the letter with: an introduction paragraph presenting the request, a detailed rationale paragraph supporting it, and a polite, formal conclusion paragraph. Use passive voice, highly formal administrative vocabulary, and avoid abbreviations. Output strictly in JSON format without markdown.";
 
     const prompt = `Draft the body paragraphs of an official formal letter addressing the following context:
 - Recipient Role/Designation: ${recipientDesignation || "N/A"}
 - Recipient Company/Organization: ${recipientCompany || "N/A"}
 - Subject: ${subject}
 
-Write only the body paragraphs. Ensure a highly formal, government-appropriate tone.`;
+Write only the body paragraphs separated by double-newlines. Ensure a highly formal, government-appropriate tone.`;
 
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
-
-    if (!responseText) {
-      throw new Error("Empty response received from the Gemini model.");
-    }
-
-    // Parse the generated JSON response
-    const letterData = JSON.parse(responseText.trim());
+    const letterData = await callGeminiJson({
+      systemInstruction,
+      prompt,
+      schema: {
+        type: "object",
+        properties: {
+          content: {
+            type: "string",
+            description: "Body paragraphs of the official letter separated by double-newlines.",
+          },
+        },
+        required: ["content"],
+      },
+    });
     return res.json(letterData);
   } catch (error) {
     console.error("Error generating official letter:", error);
-    if (error.message && (error.message.includes("API_KEY_INVALID") || error.message.includes("API key not valid") || error.message.includes("UNAUTHENTICATED"))) {
-      console.warn("⚠️  Gemini API error detected. Falling back to mock letter generation.");
+    if (isApiKeyError(error)) {
+      console.warn("⚠️  Gemini API key error detected. Falling back to mock letter generation.");
       const mockResult = generateAdvancedMockLetter(req.body.subject, req.body.recipientDesignation, req.body.recipientCompany);
       return res.json(mockResult);
     }
@@ -228,31 +264,35 @@ exports.improve = async (req, res) => {
     }
 
     if (shouldMock()) {
-      console.warn("⚠️  GEMINI_API_KEY is missing or invalid. Falling back to mock letter improvement.");
+      console.warn("⚠️  GEMINI_API_KEY is missing or placeholder. Falling back to mock letter improvement.");
       const mockResult = generateAdvancedMockImprovement(content);
       return res.json(mockResult);
     }
 
     const systemInstruction =
-      "You are an elite Government Administrative AI Assistant. Improve the provided official correspondence text. Enhance the syntax to use passive voice, sophisticated formal vocabulary, and clear transition phrases suitable for high-level civil service communications. Resolve all grammar, punctuation, and structural sub-optimalities. Output strictly in JSON format without markdown. Schema: { \"content\": \"String containing the improved text.\" }";
-
-    const model = getGeminiModel(systemInstruction);
+      "You are an elite Government Administrative AI Assistant. Improve the provided official correspondence text. Enhance the syntax to use passive voice, sophisticated formal vocabulary, and clear transition phrases suitable for high-level civil service communications. Resolve all grammar, punctuation, and structural sub-optimalities. Output strictly in JSON format without markdown.";
 
     const prompt = `Improve the following letter content for grammar, formal government tone, and clarity:\n\n${content}`;
 
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
-
-    if (!responseText) {
-      throw new Error("Empty response received from the Gemini model.");
-    }
-
-    const data = JSON.parse(responseText.trim());
+    const data = await callGeminiJson({
+      systemInstruction,
+      prompt,
+      schema: {
+        type: "object",
+        properties: {
+          content: {
+            type: "string",
+            description: "The improved letter text with paragraphs separated by double-newlines.",
+          },
+        },
+        required: ["content"],
+      },
+    });
     return res.json(data);
   } catch (error) {
     console.error("Error improving content:", error);
-    if (error.message && (error.message.includes("API_KEY_INVALID") || error.message.includes("API key not valid") || error.message.includes("UNAUTHENTICATED"))) {
-      console.warn("⚠️  Gemini API error detected. Falling back to mock letter improvement.");
+    if (isApiKeyError(error)) {
+      console.warn("⚠️  Gemini API key error detected. Falling back to mock letter improvement.");
       const mockResult = generateAdvancedMockImprovement(req.body.content);
       return res.json(mockResult);
     }
@@ -274,31 +314,43 @@ exports.audit = async (req, res) => {
     }
 
     if (shouldMock()) {
-      console.warn("⚠️  GEMINI_API_KEY is missing or invalid. Falling back to mock letter audit.");
+      console.warn("⚠️  GEMINI_API_KEY is missing or placeholder. Falling back to mock letter audit.");
       const mockResult = generateAdvancedMockAudit(content);
       return res.json(mockResult);
     }
 
     const systemInstruction =
-      "You are an elite Government Document Auditor. Audit the provided letter text for spelling errors, formatting issues, and tone concerns (such as informal language, overly active phrasing, or colloquialisms). Identify each issue precisely and suggest a professional fix. Output strictly in JSON format without markdown. Schema: { \"errors\": [ { \"type\": \"Grammar\" | \"Tone\" | \"Format\", \"issue\": \"Specific description of the mistake\", \"suggestion\": \"Clear recommended revision\" } ] }";
-
-    const model = getGeminiModel(systemInstruction);
+      "You are an elite Government Document Auditor. Audit the provided letter text for spelling errors, formatting issues, and tone concerns (such as informal language, overly active phrasing, or colloquialisms). Identify each issue precisely and suggest a professional fix. Output strictly in JSON format without markdown.";
 
     const prompt = `Audit the following letter content:\n\n${content}`;
 
-    const result = await model.generateContent(prompt);
-    const responseText = result.response.text();
-
-    if (!responseText) {
-      throw new Error("Empty response received from the Gemini model.");
-    }
-
-    const data = JSON.parse(responseText.trim());
+    const data = await callGeminiJson({
+      systemInstruction,
+      prompt,
+      schema: {
+        type: "object",
+        properties: {
+          errors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: { type: "string", enum: ["Grammar", "Tone", "Format"] },
+                issue: { type: "string" },
+                suggestion: { type: "string" },
+              },
+              required: ["type", "issue", "suggestion"],
+            },
+          },
+        },
+        required: ["errors"],
+      },
+    });
     return res.json(data);
   } catch (error) {
     console.error("Error auditing content:", error);
-    if (error.message && (error.message.includes("API_KEY_INVALID") || error.message.includes("API key not valid") || error.message.includes("UNAUTHENTICATED"))) {
-      console.warn("⚠️  Gemini API error detected. Falling back to mock letter audit.");
+    if (isApiKeyError(error)) {
+      console.warn("⚠️  Gemini API key error detected. Falling back to mock letter audit.");
       const mockResult = generateAdvancedMockAudit(req.body.content);
       return res.json(mockResult);
     }
