@@ -5,35 +5,43 @@
 const bcrypt = require("bcryptjs");
 const { db } = require("../models/db");
 
+const parsePermissions = (raw) => {
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  try { return JSON.parse(raw); } catch { return null; }
+};
+
 const getAll = async (req, res) => {
   const [rows] = await db.query(
-    `SELECT u.id, u.username, u.email, u.dept_id, u.role, u.is_active, u.created_at,
+    `SELECT u.id, u.username, u.email, u.dept_id, u.role, u.is_active, u.permissions, u.created_at,
             d.dept_name
      FROM users u
      LEFT JOIN departments d ON u.dept_id = d.id
      ORDER BY u.created_at DESC`
   );
-  res.json(rows);
+  res.json(rows.map((r) => ({ ...r, permissions: parsePermissions(r.permissions) })));
 };
 
 const create = async (req, res) => {
-  const { username, email, password, dept_id, role } = req.body;
+  const { username, email, password, dept_id, role, permissions } = req.body;
   if (!username || !email || !password)
     return res.status(400).json({ error: "username, email, password required" });
 
   const hash = await bcrypt.hash(password, 10);
+  const permsJson = permissions && typeof permissions === "object" ? JSON.stringify(permissions) : null;
   const [result] = await db.query(
-    "INSERT INTO users (username, email, password_hash, dept_id, role) VALUES (?,?,?,?,?)",
-    [username, email, hash, dept_id || null, role || "user"]
+    "INSERT INTO users (username, email, password_hash, dept_id, role, permissions) VALUES (?,?,?,?,?,?)",
+    [username, email, hash, dept_id || null, role || "user", permsJson]
   );
-  res.status(201).json({ id: result.insertId, username, email });
+  res.status(201).json({ id: result.insertId, username, email, role: role || "user", permissions: permissions || null });
 };
 
 const update = async (req, res) => {
-  const { username, email, dept_id, role, is_active } = req.body;
+  const { username, email, dept_id, role, is_active, permissions } = req.body;
+  const permsJson = permissions && typeof permissions === "object" ? JSON.stringify(permissions) : null;
   await db.query(
-    "UPDATE users SET username=?, email=?, dept_id=?, role=?, is_active=? WHERE id=?",
-    [username, email, dept_id || null, role, is_active, req.params.id]
+    "UPDATE users SET username=?, email=?, dept_id=?, role=?, is_active=?, permissions=? WHERE id=?",
+    [username, email, dept_id || null, role, is_active, permsJson, req.params.id]
   );
   res.json({ message: "Updated" });
 };

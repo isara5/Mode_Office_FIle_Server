@@ -109,8 +109,8 @@ export function Sidebar({ open, onClose }) {
             <img src="/emblem.svg" alt="Sri Lanka National Emblem" className="w-full h-full object-contain" />
           </div>
           <div>
-            <p className="text-slate-900 dark:text-white text-[12px] font-extrabold leading-tight whitespace-nowrap">MoDE</p>
-            <p className="text-slate-500 dark:text-[#8b85ad] text-[9px] uppercase tracking-wider font-bold">Digital Workspace</p>
+            <p className="text-slate-900 dark:text-white text-[12px] font-extrabold leading-tight whitespace-nowrap">MoDE File Server</p>
+            <p className="text-slate-500 dark:text-[#8b85ad] text-[9px] uppercase tracking-wider font-bold">Files &amp; Asset Register</p>
           </div>
         </div>
       </div>
@@ -118,9 +118,11 @@ export function Sidebar({ open, onClose }) {
       <nav className="flex-1 overflow-y-auto p-3 space-y-1">
         {NAV_ITEMS.filter((item) => {
           if (user?.role === "admin") {
-            return item.id !== "tasks" && item.id !== "govscribe";
+            return true;
           }
-          return true;
+          const perms = user?.permissions;
+          if (!perms || typeof perms !== "object") return true;
+          return perms[item.id] !== "none";
         }).map((item) => (
           <NavBtn key={item.id} item={item} />
         ))}
@@ -137,22 +139,24 @@ export function Sidebar({ open, onClose }) {
           </>
         )}
 
-        {/* High-fidelity prompt widget representing the bottom upgrade box in reference design */}
-        <div className="mx-1 my-6 p-4 rounded-2xl bg-white dark:bg-slate-900/30 border border-slate-200 dark:border-white/5 shadow-sm relative overflow-hidden flex flex-col gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-            <Sparkles className="w-4 h-4 animate-pulse" />
+        {/* GovScribe AI promo card — shown only when user has GovScribe access */}
+        {(user?.role === "admin" || !user?.permissions || user.permissions.govscribe !== "none") && (
+          <div className="mx-1 my-6 p-4 rounded-2xl bg-white dark:bg-slate-900/30 border border-slate-200 dark:border-white/5 shadow-sm relative overflow-hidden flex flex-col gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <Sparkles className="w-4 h-4 animate-pulse" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-900 dark:text-white">GovScribe Hub AI</p>
+              <p className="text-[10px] text-slate-500 dark:text-[#85819d] mt-0.5 leading-normal">Generate official administrative correspondence with Gemini AI.</p>
+            </div>
+            <button
+              onClick={() => setPage("govscribe")}
+              className="w-full text-center text-[10px] font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 rounded-xl py-2 transition-all shadow-sm shadow-purple-500/20"
+            >
+              Open GovScribe
+            </button>
           </div>
-          <div>
-            <p className="text-xs font-bold text-slate-900 dark:text-white">GovScribe Hub AI</p>
-            <p className="text-[10px] text-slate-500 dark:text-[#85819d] mt-0.5 leading-normal">Generate official administrative correspondence with state models.</p>
-          </div>
-          <button
-            onClick={() => setPage("govscribe")}
-            className="w-full text-center text-[10px] font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 rounded-xl py-2 transition-all shadow-sm shadow-purple-500/20"
-          >
-            Open GovScribe
-          </button>
-        </div>
+        )}
       </nav>
 
       <div className="p-3 border-t border-slate-200 dark:border-white/10">

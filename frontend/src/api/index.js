@@ -124,6 +124,7 @@ export const NotificationsAPI = {
 };
 
 export const GovScribeAPI = {
+  getTemplates: () => api.get("/api/govscribe/templates"),
   generate: (data) => api.post("/api/govscribe/generate", data),
   improve: (data) => api.post("/api/govscribe/improve", data),
   audit: (data) => api.post("/api/govscribe/audit", data),

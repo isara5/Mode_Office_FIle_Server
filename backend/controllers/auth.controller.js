@@ -36,15 +36,22 @@ const login = async (req, res) => {
     { expiresIn: "8h" }
   );
 
+  const parsePermissions = (raw) => {
+    if (!raw) return null;
+    if (typeof raw === "object") return raw;
+    try { return JSON.parse(raw); } catch { return null; }
+  };
+
   res.json({
     token,
     user: {
-      id:        user.id,
-      username:  user.username,
-      email:     user.email,
-      role:      user.role,
-      dept_id:   user.dept_id,
-      dept_name: user.dept_name,
+      id:          user.id,
+      username:    user.username,
+      email:       user.email,
+      role:        user.role,
+      dept_id:     user.dept_id,
+      dept_name:   user.dept_name,
+      permissions: parsePermissions(user.permissions),
     },
   });
 };
@@ -59,13 +66,17 @@ const register = async (req, res) => {
 // GET /api/auth/me
 const me = async (req, res) => {
   const [rows] = await db.query(
-    `SELECT u.id, u.username, u.email, u.role, u.dept_id, d.dept_name
+    `SELECT u.id, u.username, u.email, u.role, u.dept_id, u.permissions, d.dept_name
      FROM users u
      LEFT JOIN departments d ON u.dept_id = d.id
      WHERE u.id = ?`,
     [req.user.id]
   );
-  res.json(rows[0] || {});
+  const row = rows[0] || {};
+  if (row.permissions && typeof row.permissions === "string") {
+    try { row.permissions = JSON.parse(row.permissions); } catch { row.permissions = null; }
+  }
+  res.json(row);
 };
 
 // POST /api/auth/change-password

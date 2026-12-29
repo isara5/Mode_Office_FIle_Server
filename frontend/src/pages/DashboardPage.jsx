@@ -327,7 +327,7 @@ export function DashboardPage() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-purple-200 text-xs font-bold uppercase tracking-wider mb-4 shadow-sm backdrop-blur-sm">
                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-               {user?.dept_name || "Insight Workspace"}
+               {user?.dept_name || "Office File Server"}
             </div>
             <h2 className="text-3xl lg:text-4xl font-extrabold tracking-tight">Good day, {user?.username}!</h2>
             <p className="text-base text-purple-200/90 mt-3 leading-relaxed">

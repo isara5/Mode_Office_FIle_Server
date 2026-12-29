@@ -1074,7 +1074,7 @@ export function TasksPage() {
                         </p>
                         <div className="pt-2 border-t border-[var(--border-main)] flex justify-between items-center text-xs text-blue-500 font-bold">
                           <span>Assigned Team: {(t.assignees || []).length} members</span>
-                          <span>Open Workspace →</span>
+                          <span>Open Task →</span>
                         </div>
                       </div>
                     );
@@ -1314,7 +1314,7 @@ export function TasksPage() {
                             onClick={() => setSelectedProjectId(project.id)}
                             className="text-xs text-blue-500 font-bold hover:underline"
                           >
-                            Open Workspace →
+                            Open Task →
                           </button>
                         </div>
                       </div>
@@ -1442,7 +1442,7 @@ export function TasksPage() {
                       </div>
                       <div className="pt-2 border-t border-[var(--border-main)]/50 mt-2 flex justify-between items-center text-[10px] text-[var(--text-soft)]">
                         <span>Target: {t.deadline ? t.deadline.split("T")[0] : "None"}</span>
-                        <span className="text-blue-500 font-bold">Open Workspace →</span>
+                        <span className="text-blue-500 font-bold">Open Task →</span>
                       </div>
                     </div>
                   ))}

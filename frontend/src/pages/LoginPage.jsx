@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AlertCircle, ShieldCheck } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export function LoginPage() {
@@ -23,29 +23,35 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background glowing blobs matching the dashboard design */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="orb-blob w-[400px] h-[400px] -left-20 top-[10%] bg-gradient-to-br from-pink-500 via-purple-500 to-indigo-600 animate-float opacity-45" />
-        <div className="orb-blob w-[450px] h-[450px] -right-20 -top-20 bg-gradient-to-br from-purple-600 via-indigo-600 to-blue-500 opacity-45" style={{ animationDelay: '-5s' }} />
-        <div className="orb-blob w-[200px] h-[200px] right-[10%] bottom-[10%] bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-500 opacity-45" style={{ animationDelay: '-10s' }} />
-      </div>
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
+      {/* Subtle dignified architectural grid & warm ambient glow */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-15"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(148,197,255,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(148,197,255,0.22) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div className="absolute -top-32 -left-24 w-[420px] h-[420px] rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -right-24 w-[460px] h-[460px] rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-24 h-24 mb-4 bg-white rounded-3xl p-3.5 shadow-md border border-slate-200">
-            <img src="/emblem.svg" alt="Sri Lanka National Emblem" className="w-full h-full object-contain" />
+        <div className="text-center mb-7">
+          <div className="inline-flex items-center justify-center w-22 h-22 mb-4 bg-white rounded-full p-3 shadow-xl ring-4 ring-amber-400/35">
+            <img src="/emblem.svg" alt="Sri Lanka National Emblem" className="w-16 h-16 object-contain" />
           </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+          <p className="text-amber-300 font-bold text-[11px] uppercase tracking-[0.22em]">
             Ministry of Digital Economy
-          </h1>
-          <p className="text-slate-600 font-bold text-xs mt-1.5 uppercase tracking-wider">
-            Digital Workspace- Sri Lanka
           </p>
+          <h1 className="text-2xl font-extrabold text-white tracking-tight mt-1">
+            Office File Server &amp; Asset Register
+          </h1>
+          <div className="w-16 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent mx-auto mt-3" />
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-[2rem] p-8 shadow-lg shadow-slate-200/50">
-          <h2 className="text-md font-extrabold text-slate-900 mb-6 uppercase tracking-wider">
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl p-8 shadow-2xl">
+          <h2 className="text-sm font-extrabold text-slate-900 mb-6 uppercase tracking-wider border-b border-slate-100 pb-3">
             Sign in to your account
           </h2>
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -57,7 +63,7 @@ export function LoginPage() {
                 type="text"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all text-sm"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-800 focus:ring-2 focus:ring-blue-800/15 transition-all text-sm"
                 placeholder="username or you@mde.gov.lk"
                 required
               />
@@ -70,13 +76,13 @@ export function LoginPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all text-sm"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-800 focus:ring-2 focus:ring-blue-800/15 transition-all text-sm"
                 placeholder="••••••••"
                 required
               />
             </div>
             {error && (
-              <div className="flex items-center gap-2 text-red-600 text-xs bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 shadow-sm">
+              <div className="flex items-center gap-2 text-red-700 text-xs bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-500" />
                 <span className="font-semibold">{error}</span>
               </div>
@@ -84,7 +90,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold py-3.5 rounded-xl transition-all duration-200 disabled:opacity-50 shadow-lg shadow-purple-500/20 uppercase tracking-wider text-xs"
+              className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3.5 rounded-xl transition-all duration-200 disabled:opacity-50 shadow-lg shadow-blue-950/25 uppercase tracking-wider text-xs"
             >
               {loading ? "Signing in..." : "Sign In"}
             </button>
@@ -92,14 +98,14 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => setError("If you want to use this system, please contact the IT Director and get your credentials.")}
-              className="w-full text-xs font-bold text-indigo-600 hover:text-indigo-700 transition-colors uppercase tracking-wider"
+              className="w-full text-xs font-bold text-blue-900 hover:text-blue-700 transition-colors uppercase tracking-wider"
             >
               No account? Sign up
             </button>
           </form>
         </div>
-        <p className="text-center text-slate-500 text-xs mt-6 font-medium">
-          © 2025 Ministry of Digital Economy, Sri Lanka. All rights reserved.
+        <p className="text-center text-slate-300/80 text-xs mt-6 font-medium">
+          © 2026 Ministry of Digital Economy, Sri Lanka. All rights reserved.
         </p>
       </div>
     </div>

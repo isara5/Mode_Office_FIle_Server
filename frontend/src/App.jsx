@@ -24,25 +24,33 @@ function AppRouter() {
   );
 
   useEffect(() => {
-    if (user?.role !== "admin" && page === "logs") {
+    if (!user || user.role === "admin") return;
+    const adminOnlyPages = ["logs", "users", "departments", "persons", "assets", "assetDivisionHistory"];
+    if (adminOnlyPages.includes(page)) {
       setPage("dashboard");
+      return;
     }
-  }, [page, user?.role]);
+    const perms = user.permissions;
+    if (perms && typeof perms === "object" && perms[page] === "none") {
+      const firstAllowed = ["dashboard", "documents", "tasks", "govscribe"].find((k) => perms[k] !== "none");
+      if (firstAllowed && firstAllowed !== page) setPage(firstAllowed);
+    }
+  }, [page, user]);
 
   if (!user) return <LoginPage />;
 
   const PageContent = {
-    dashboard:            DashboardPage,
-    documents:            DocumentsPage,
-    tasks:                TasksPage,
-    completedTasks:       CompletedTasksPage,
-    completedDocuments:   CompletedDocumentsPage,
-    govscribe:            GovScribePage,
-    logs:                 LogsPage,
-    users:                UsersPage,
-    departments:          DepartmentsPage,
-    persons:              PersonsPage,
-    assets:               AssetsPage,
+    dashboard: DashboardPage,
+    documents: DocumentsPage,
+    tasks: TasksPage,
+    completedTasks: CompletedTasksPage,
+    completedDocuments: CompletedDocumentsPage,
+    govscribe: GovScribePage,
+    logs: LogsPage,
+    users: UsersPage,
+    departments: DepartmentsPage,
+    persons: PersonsPage,
+    assets: AssetsPage,
     assetDivisionHistory: AssetDivisionHistoryPage,
   }[page] || DashboardPage;
 

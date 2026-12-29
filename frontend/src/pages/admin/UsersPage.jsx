@@ -3,6 +3,18 @@ import { Plus, Pencil, Trash2 } from "lucide-react";
 import { UsersAPI, Departments } from "../../api";
 import { Modal } from "../../components/Modal";
 
+const DEFAULT_PERMISSIONS = {
+  documents: "edit",
+  tasks: "edit",
+  govscribe: "edit",
+};
+
+const PERM_MODULES = [
+  { key: "documents", label: "Documents" },
+  { key: "tasks", label: "Projects" },
+  { key: "govscribe", label: "GovScribe" },
+];
+
 export function UsersPage() {
   const [users, setUsers] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -10,7 +22,7 @@ export function UsersPage() {
   const [editUser, setEditUser] = useState(null);
   const [form, setForm] = useState({
     username: "", email: "", password: "",
-    dept_id: "", role: "user", is_active: 1,
+    dept_id: "", role: "user", is_active: 1, permissions: { ...DEFAULT_PERMISSIONS },
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -28,14 +40,22 @@ export function UsersPage() {
 
   const openCreate = () => {
     setEditUser(null);
-    setForm({ username: "", email: "", password: "", dept_id: "", role: "user", is_active: 1 });
+    setForm({ username: "", email: "", password: "", dept_id: "", role: "user", is_active: 1, permissions: { ...DEFAULT_PERMISSIONS } });
     setError("");
     setModalOpen(true);
   };
 
   const openEdit = (u) => {
     setEditUser(u);
-    setForm({ username: u.username, email: u.email, password: "", dept_id: u.dept_id || "", role: u.role, is_active: u.is_active });
+    setForm({
+      username: u.username,
+      email: u.email,
+      password: "",
+      dept_id: u.dept_id || "",
+      role: u.role,
+      is_active: u.is_active,
+      permissions: { ...DEFAULT_PERMISSIONS, ...(u.permissions || {}) },
+    });
     setError("");
     setModalOpen(true);
   };
@@ -119,8 +139,8 @@ export function UsersPage() {
                 <td className="px-4 py-3 text-[var(--text-muted)]">{u.dept_name || "-"}</td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-0.5 rounded text-xs font-medium border ${u.role === "admin"
-                      ? "bg-violet-600/10 text-violet-700 border-violet-600/30 dark:bg-violet-900/40 dark:text-violet-400 dark:border-violet-800/50"
-                      : "bg-[var(--bg-soft)] text-[var(--text-main)] border-[var(--border-main)]"
+                    ? "bg-violet-600/10 text-violet-700 border-violet-600/30 dark:bg-violet-900/40 dark:text-violet-400 dark:border-violet-800/50"
+                    : "bg-[var(--bg-soft)] text-[var(--text-main)] border-[var(--border-main)]"
                     }`}>{u.role}</span>
                 </td>
                 <td className="px-4 py-3">
@@ -188,6 +208,33 @@ export function UsersPage() {
               </select>
             </div>
           </div>
+          {form.role === "admin" ? (
+            <div className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs text-violet-700 dark:text-violet-300">
+              Admin accounts have full access to all modules and can manage other users &amp; admins.
+            </div>
+          ) : (
+            <div className="space-y-2 border-t border-[var(--border-main)] pt-3">
+              <label className="block text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
+                Module Access Permissions
+              </label>
+              <div className="space-y-2">
+                {PERM_MODULES.map(({ key, label }) => (
+                  <div key={key} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[var(--text-main)] font-medium">{label}</span>
+                    <select
+                      value={form.permissions?.[key] || DEFAULT_PERMISSIONS[key]}
+                      onChange={(e) => setForm({ ...form, permissions: { ...form.permissions, [key]: e.target.value } })}
+                      className="bg-[var(--bg-soft)] border border-[var(--border-main)] rounded-lg px-2.5 py-1.5 text-[var(--text-main)] text-xs focus:outline-none focus:border-cyan-500"
+                    >
+                      <option value="none">No Access (Hidden)</option>
+                      <option value="view">View Only</option>
+                      <option value="edit">View &amp; Edit</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {error && <p className="text-red-400 text-sm">{error}</p>}
           <button onClick={handleSave} disabled={loading}
             className="mt-4 w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold py-3 rounded-lg transition-all shadow-lg shadow-purple-500/20 disabled:opacity-50">

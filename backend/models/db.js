@@ -8,12 +8,25 @@ const mysql = require("mysql2/promise");
 const bcrypt = require("bcryptjs");
 
 function getSslConfig() {
+  if (
+    process.env.DB_SSL === "false" ||
+    (process.env.DB_SSL_MODE || "").toLowerCase() === "disabled"
+  ) {
+    return undefined;
+  }
   if (process.env.DB_SSL_CA) {
     const caPath = path.resolve(__dirname, "..", process.env.DB_SSL_CA);
     if (fs.existsSync(caPath)) {
       return { ca: fs.readFileSync(caPath), rejectUnauthorized: true };
     }
     return { rejectUnauthorized: false };
+  }
+  if (
+    process.env.DB_SSL === "true" ||
+    (process.env.DB_SSL_MODE || "").toLowerCase() === "required" ||
+    (process.env.DB_HOST && process.env.DB_HOST.includes("tidbcloud.com"))
+  ) {
+    return { minVersion: "TLSv1.2", rejectUnauthorized: true };
   }
   if (
     process.env.DB_HOST &&
@@ -173,6 +186,10 @@ async function initDB() {
         CHECK (status IN ('pending','completed'))
       )
     `);
+
+    if (!(await columnExists(conn, "users", "permissions"))) {
+      await conn.query("ALTER TABLE users ADD COLUMN permissions JSON NULL");
+    }
 
     if (!(await columnExists(conn, "tasks", "project_id"))) {
       await conn.query("ALTER TABLE tasks ADD COLUMN project_id INT NULL AFTER id");

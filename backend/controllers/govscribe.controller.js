@@ -670,3 +670,19 @@ exports.exportLetterPDF = async (req, res) => {
     }
   }
 };
+
+exports.getTemplates = async (_req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT id, badge, title, description, ref_number, recipient_designation,
+              recipient_company, subject, body_html, accent_color, sort_order
+       FROM govscribe_templates
+       WHERE is_active = 1
+       ORDER BY sort_order ASC, title ASC`
+    );
+    res.json({ templates: rows });
+  } catch (error) {
+    console.error("Error fetching GovScribe templates:", error);
+    res.status(500).json({ error: "Failed to load templates." });
+  }
+};

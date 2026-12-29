@@ -73,6 +73,15 @@ export function GovScribePage() {
   // --- STATE MANAGEMENT ---
   const [currentStep, setCurrentStep] = useState("template-selection");
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
+  const [templates, setTemplates] = useState([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+
+  useEffect(() => {
+    GovScribeAPI.getTemplates()
+      .then((res) => setTemplates(res.data?.templates || []))
+      .catch((err) => console.error("Failed to load templates:", err))
+      .finally(() => setTemplatesLoading(false));
+  }, []);
 
   // Metadata state
   const [refNumber, setRefNumber] = useState("");
@@ -182,6 +191,14 @@ export function GovScribePage() {
   // --- HANDLERS ---
   const handleTemplateSelect = (templateId) => {
     setSelectedTemplateId(templateId);
+    const preset = templates.find((t) => t.id === templateId);
+    if (preset) {
+      setRefNumber(preset.ref_number || "");
+      setRecipientDesignation(preset.recipient_designation || "");
+      setRecipientCompany(preset.recipient_company || "");
+      setSubject(preset.subject || "");
+      setBodyContent(preset.body_html || "");
+    }
     setCurrentStep("editor");
   };
 
@@ -381,40 +398,46 @@ export function GovScribePage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Template Card: Official Letter */}
-          <div
-            onClick={() => handleTemplateSelect('official-letter')}
-            className="group cursor-pointer bg-[var(--bg-panel)] border border-[var(--border-main)] rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:border-cyan-500 transition-all duration-300 transform hover:-translate-y-1"
-          >
-            <div className="h-44 bg-[var(--bg-soft)] relative overflow-hidden flex items-center justify-center border-b border-[var(--border-main)]">
-              <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/10 to-blue-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <FileText className="h-16 w-16 text-[var(--text-soft)] group-hover:text-cyan-500 transition-colors duration-300" />
-            </div>
-            <div className="p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 text-[10px] font-bold uppercase tracking-wider">
-                  Featured
-                </span>
+          {templatesLoading && (
+            <p className="text-sm text-[var(--text-soft)]">Loading templates from database...</p>
+          )}
+          {!templatesLoading && templates.length === 0 && (
+            <p className="text-sm text-[var(--text-soft)]">No templates found in database.</p>
+          )}
+          {templates.map((tpl) => {
+            const accent = {
+              cyan: { border: "hover:border-cyan-500", icon: "group-hover:text-cyan-500", badge: "bg-cyan-500/10 text-cyan-500", title: "group-hover:text-cyan-500", grad: "from-cyan-500/10 to-blue-500/10" },
+              amber: { border: "hover:border-amber-500", icon: "group-hover:text-amber-500", badge: "bg-amber-500/10 text-amber-600 dark:text-amber-400", title: "group-hover:text-amber-500", grad: "from-amber-500/10 to-orange-500/10" },
+              emerald: { border: "hover:border-emerald-500", icon: "group-hover:text-emerald-500", badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", title: "group-hover:text-emerald-500", grad: "from-emerald-500/10 to-teal-500/10" },
+              indigo: { border: "hover:border-indigo-500", icon: "group-hover:text-indigo-500", badge: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400", title: "group-hover:text-indigo-500", grad: "from-indigo-500/10 to-purple-500/10" },
+            }[tpl.accent_color] || { border: "hover:border-cyan-500", icon: "group-hover:text-cyan-500", badge: "bg-cyan-500/10 text-cyan-500", title: "group-hover:text-cyan-500", grad: "from-cyan-500/10 to-blue-500/10" };
+            const IconComp = tpl.id === "cabinet-memorandum" ? LayoutTemplate : FileText;
+            return (
+              <div
+                key={tpl.id}
+                onClick={() => handleTemplateSelect(tpl.id)}
+                className={`group cursor-pointer bg-[var(--bg-panel)] border border-[var(--border-main)] rounded-2xl overflow-hidden shadow-sm hover:shadow-xl ${accent.border} transition-all duration-300 transform hover:-translate-y-1`}
+              >
+                <div className="h-44 bg-[var(--bg-soft)] relative overflow-hidden flex items-center justify-center border-b border-[var(--border-main)]">
+                  <div className={`absolute inset-0 bg-gradient-to-br ${accent.grad} opacity-0 group-hover:opacity-100 transition-opacity`} />
+                  <IconComp className={`h-16 w-16 text-[var(--text-soft)] ${accent.icon} transition-colors duration-300`} />
+                </div>
+                <div className="p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${accent.badge}`}>
+                      {tpl.badge}
+                    </span>
+                  </div>
+                  <h3 className={`text-lg font-bold text-[var(--text-main)] mb-1 ${accent.title} transition-colors`}>
+                    {tpl.title}
+                  </h3>
+                  <p className="text-xs text-[var(--text-soft)] leading-relaxed">
+                    {tpl.description}
+                  </p>
+                </div>
               </div>
-              <h3 className="text-lg font-bold text-[var(--text-main)] mb-1 group-hover:text-cyan-400 transition-colors">
-                Official Government Letter
-              </h3>
-              <p className="text-xs text-[var(--text-soft)] leading-relaxed">
-                A high-fidelity formal letterhead template designed for inter-departmental communications and official government directives.
-              </p>
-            </div>
-          </div>
-
-          {/* Placeholder for future templates */}
-          <div className="bg-[var(--bg-panel)]/50 border border-dashed border-[var(--border-main)] rounded-2xl overflow-hidden flex flex-col items-center justify-center p-6 text-center min-h-[250px]">
-            <LayoutTemplate className="h-10 w-10 text-[var(--text-soft)]/50 mb-3" />
-            <h3 className="text-sm font-bold text-[var(--text-soft)] mb-1">
-              More Templates Coming Soon
-            </h3>
-            <p className="text-xs text-[var(--text-muted)]">
-              Cabinet Memorandums, Circulars, and Gazette Notifications are being prepared.
-            </p>
-          </div>
+            );
+          })}
         </div>
       </div>
     );

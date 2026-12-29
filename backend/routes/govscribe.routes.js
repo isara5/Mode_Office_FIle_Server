@@ -10,8 +10,11 @@ const {
   audit,
   getDraft,
   saveDraft,
-  exportLetterPDF
+  exportLetterPDF,
+  getTemplates
 } = require("../controllers/govscribe.controller");
+
+router.get("/templates", authenticate, getTemplates);
 
 router.post("/generate", authenticate, generate);
 router.post("/improve", authenticate, improve);
