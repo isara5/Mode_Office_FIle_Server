@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { LanguageProvider } from "./context/LanguageContext";
 import { NavCtx } from "./layout/Sidebar";
 import { Shell } from "./layout/Shell";
 import { LoginPage } from "./pages/LoginPage";
@@ -66,9 +67,11 @@ function AppRouter() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <AppRouter />
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <AppRouter />
+        </AuthProvider>
+      </LanguageProvider>
     </ThemeProvider>
   );
 }

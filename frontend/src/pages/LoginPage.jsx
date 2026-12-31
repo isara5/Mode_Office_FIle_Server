@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 
 export function LoginPage() {
   const { login } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -37,27 +39,43 @@ export function LoginPage() {
       <div className="absolute -bottom-32 -right-24 w-[460px] h-[460px] rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-md">
+        <div className="flex justify-end gap-1.5 mb-3">
+          <button
+            type="button"
+            onClick={() => setLang("en")}
+            className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${lang === "en" ? "bg-amber-400 text-slate-950 border-amber-300" : "bg-white/10 text-white border-white/20 hover:bg-white/20"}`}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang("si")}
+            className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${lang === "si" ? "bg-amber-400 text-slate-950 border-amber-300" : "bg-white/10 text-white border-white/20 hover:bg-white/20"}`}
+          >
+            සිංහල
+          </button>
+        </div>
         <div className="text-center mb-7">
           <div className="inline-flex items-center justify-center w-22 h-22 mb-4 bg-white rounded-full p-3 shadow-xl ring-4 ring-amber-400/35">
             <img src="/emblem.svg" alt="Sri Lanka National Emblem" className="w-16 h-16 object-contain" />
           </div>
           <p className="text-amber-300 font-bold text-[11px] uppercase tracking-[0.22em]">
-            Ministry of Digital Economy
+            {t.ministry}
           </p>
           <h1 className="text-2xl font-extrabold text-white tracking-tight mt-1">
-            Office File Server &amp; Asset Register
+            {t.systemTitle}
           </h1>
           <div className="w-16 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent mx-auto mt-3" />
         </div>
 
         <div className="bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl p-8 shadow-2xl">
           <h2 className="text-sm font-extrabold text-slate-900 mb-6 uppercase tracking-wider border-b border-slate-100 pb-3">
-            Sign in to your account
+            {t.signInHeading}
           </h2>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-2 uppercase tracking-wider">
-                Username or Email
+                {t.usernameOrEmail}
               </label>
               <input
                 type="text"
@@ -70,7 +88,7 @@ export function LoginPage() {
             </div>
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-2 uppercase tracking-wider">
-                Password
+                {t.password}
               </label>
               <input
                 type="password"
@@ -92,20 +110,20 @@ export function LoginPage() {
               disabled={loading}
               className="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3.5 rounded-xl transition-all duration-200 disabled:opacity-50 shadow-lg shadow-blue-950/25 uppercase tracking-wider text-xs"
             >
-              {loading ? "Signing in..." : "Sign In"}
+              {loading ? t.signingIn : t.signIn}
             </button>
 
             <button
               type="button"
-              onClick={() => setError("If you want to use this system, please contact the IT Director and get your credentials.")}
+              onClick={() => setError(t.contactDirector)}
               className="w-full text-xs font-bold text-blue-900 hover:text-blue-700 transition-colors uppercase tracking-wider"
             >
-              No account? Sign up
+              {t.noAccount}
             </button>
           </form>
         </div>
         <p className="text-center text-slate-300/80 text-xs mt-6 font-medium">
-          © 2026 Ministry of Digital Economy, Sri Lanka. All rights reserved.
+          {t.copyright}
         </p>
       </div>
     </div>

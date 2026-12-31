@@ -15,6 +15,7 @@ import {
   History,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import { Modal } from "../components/Modal";
 
 export const NavCtx = createContext(null);
@@ -37,6 +38,7 @@ export const ADMIN_NAV = [
 
 export function Sidebar({ open, onClose }) {
   const { user, logout, changePassword } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const { page, setPage } = React.useContext(NavCtx);
   const [pwdOpen, setPwdOpen] = React.useState(false);
   const [currentPwd, setCurrentPwd] = React.useState("");
@@ -94,7 +96,7 @@ export function Sidebar({ open, onClose }) {
         }`}
     >
       <item.icon className={`w-4 h-4 flex-shrink-0 transition-colors ${page === item.id ? "text-[#6366f1]" : "text-slate-500 dark:text-[#9591af]"}`} />
-      {item.label}
+      {t[item.id] || item.label}
     </button>
   );
 
@@ -109,8 +111,8 @@ export function Sidebar({ open, onClose }) {
             <img src="/emblem.svg" alt="Sri Lanka National Emblem" className="w-full h-full object-contain" />
           </div>
           <div>
-            <p className="text-slate-900 dark:text-white text-[12px] font-extrabold leading-tight whitespace-nowrap">MoDE File Server</p>
-            <p className="text-slate-500 dark:text-[#8b85ad] text-[9px] uppercase tracking-wider font-bold">Files &amp; Asset Register</p>
+            <p className="text-slate-900 dark:text-white text-[12px] font-extrabold leading-tight whitespace-nowrap">{t.brandTitle}</p>
+            <p className="text-slate-500 dark:text-[#8b85ad] text-[9px] uppercase tracking-wider font-bold">{t.brandSub}</p>
           </div>
         </div>
       </div>
@@ -130,7 +132,7 @@ export function Sidebar({ open, onClose }) {
           <>
             <div className="pt-4 pb-1 px-4">
               <p className="text-[10px] font-bold text-slate-500 dark:text-purple-300/40 uppercase tracking-widest">
-                Administration
+                {t.administration}
               </p>
             </div>
             {ADMIN_NAV.map((item) => (
@@ -147,19 +149,35 @@ export function Sidebar({ open, onClose }) {
             </div>
             <div>
               <p className="text-xs font-bold text-slate-900 dark:text-white">GovScribe Hub AI</p>
-              <p className="text-[10px] text-slate-500 dark:text-[#85819d] mt-0.5 leading-normal">Generate official administrative correspondence with Gemini AI.</p>
+              <p className="text-[10px] text-slate-500 dark:text-[#85819d] mt-0.5 leading-normal">{t.govscribeDesc}</p>
             </div>
             <button
               onClick={() => setPage("govscribe")}
               className="w-full text-center text-[10px] font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 rounded-xl py-2 transition-all shadow-sm shadow-purple-500/20"
             >
-              Open GovScribe
+              {t.openGovscribe}
             </button>
           </div>
         )}
       </nav>
 
       <div className="p-3 border-t border-slate-200 dark:border-white/10">
+        <div className="flex items-center gap-1.5 mb-2">
+          <button
+            type="button"
+            onClick={() => setLang("en")}
+            className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${lang === "en" ? "bg-indigo-600 text-white border-indigo-600" : "bg-transparent text-slate-600 dark:text-[#9591af] border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5"}`}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang("si")}
+            className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${lang === "si" ? "bg-indigo-600 text-white border-indigo-600" : "bg-transparent text-slate-600 dark:text-[#9591af] border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5"}`}
+          >
+            සිංහල
+          </button>
+        </div>
         <div className="flex items-center gap-3 px-2 py-2 rounded-xl">
           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-[#3b3260] flex items-center justify-center text-white text-sm font-bold flex-shrink-0 border border-white/40 shadow-sm">
             {user?.username?.[0]?.toUpperCase()}
@@ -183,7 +201,7 @@ export function Sidebar({ open, onClose }) {
           }}
           className="mt-2 w-full flex items-center justify-center gap-2 text-xs font-bold text-slate-600 dark:text-[#9591af] border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 rounded-xl py-2 transition-all"
         >
-          <KeyRound className="w-3.5 h-3.5 text-indigo-500" /> Change Password
+          <KeyRound className="w-3.5 h-3.5 text-indigo-500" /> {t.changePassword}
         </button>
       </div>
 
